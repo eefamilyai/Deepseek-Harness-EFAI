@@ -1,3 +1,29 @@
+diff --git a/packages/client/ui-tool/README.i18n.yaml b/packages/client/ui-tool/README.i18n.yaml
+index 0caa4baeeb..f72ad1124f 100644
+--- a/packages/client/ui-tool/README.i18n.yaml
++++ b/packages/client/ui-tool/README.i18n.yaml
+@@ -18,8 +18,8 @@
+   en: b19a0582b9fe78a8
+   zh: 18109a11847c6f55
+ /deepseek-ai-dsh-client-ui-tool/use-this-package/registering-a-business-tool-view:
+-  en: e458aff61e634190
+-  zh: 650e417f450b3edf
++  en: d40230d6b9e4dbc6
++  zh: 5478ee1cabbac038
+ /deepseek-ai-dsh-client-ui-tool/use-this-package/built-in-views:
+   en: 153498fd97c03524
+   zh: 210731b119db29a5
+@@ -30,8 +30,8 @@
+   en: 672e63b2f92e689b
+   zh: ba950ecb480325a6
+ /deepseek-ai-dsh-client-ui-tool/understand-the-implementation/cards:
+-  en: 50c77d8a90aab9d1
+-  zh: 0edf7a97867acb8d
++  en: 0070eb84a3b6a1f6
++  zh: 030bdc9d766446d5
+ /deepseek-ai-dsh-client-ui-tool/understand-the-implementation/declared-optional-capabilities:
+   en: c1926deb4e5f3734
+   zh: c5845f465b94a459
 diff --git a/packages/client/ui-tool/README.md b/packages/client/ui-tool/README.md
 index 0b570147f7..719e21bb83 100644
 --- a/packages/client/ui-tool/README.md
@@ -20,6 +46,28 @@ index 0b570147f7..719e21bb83 100644
  
  Search cards treat an exact empty `include` as omitted; invalid types, whitespace-only values, negated filters, and comma-separated lists remain generic.
  
+diff --git a/packages/client/ui-tool/README.zh.md b/packages/client/ui-tool/README.zh.md
+index 7f3031cd6d..180358559a 100644
+--- a/packages/client/ui-tool/README.zh.md
++++ b/packages/client/ui-tool/README.zh.md
+@@ -45,7 +45,7 @@ ctx.slots.inject('tool.call.toolview', () =>
+   }, BusinessToolRow))
+ ```
+ 
+-owner 载荷为 `ToolCallOwnerProps`：`callId`、`toolName`、`phase` 判别字段及对应阶段的 `block`、可选 `cwd` 与 `home`、经 Gateway 授权的 `loadImage` loader（供结果携带持久图像的视图使用），以及普通的 `openFile`/`inspect` 回调。PTC dispatch 块保留事件的 `parentCallId`；根会话调用没有该字段，因此后代调用都走同一条按 key 分发路径：已注册视图的调用（如 `read_image`）也会在嵌套处渲染对应卡片，未注册的后代调用则保持通用压平形式。路径摘要先相对会话 cwd 缩短，再把剩余的 POSIX Host home 写成 `~`；`filePath` 与 Host 打开优先使用操作发生时记录的绝对结果路径，显示标签仍保留原始参数。成功的旧根调用结果继续回退到原参数；运行中的相对路径等待结果。注册项会收到常规的会话 slot 运行时共享数据，但不会收到 React 节点或运行时服务。
++owner 载荷为 `ToolCallOwnerProps`：`callId`、`toolName`、`phase` 判别字段及对应阶段的 `block`、可选 `cwd` 与 `home`、经 Gateway 授权的 `loadImage` loader、调用树绑定到工具自有 `tool.call.images` slot 的 `renderImages` 渲染函数，以及普通的 `openFile`/`inspect` 回调。PTC dispatch 块保留事件的 `parentCallId`；根会话调用没有该字段，因此后代调用都走同一条按 key 分发路径：已注册视图的调用（如 `read_image`）也会在嵌套处渲染对应卡片，未注册的后代调用则保持通用压平形式。路径摘要先相对会话 cwd 缩短，再把剩余的 POSIX Host home 写成 `~`；`filePath` 与 Host 打开优先使用操作发生时记录的绝对结果路径，显示标签仍保留原始参数。成功的旧根调用结果继续回退到原参数；运行中的相对路径等待结果。注册项会收到常规的会话 slot 运行时共享数据，但不会收到 React 节点或运行时服务。
+ 
+ ### 内置视图
+ 
+@@ -83,7 +83,7 @@ Tool Definition 拥有[懒计算参数视图](../../util/values/README.zh.md)。
+ ### 卡片
+ 
+ 
+-每张卡片都直接在调用树中查看；选中调用后不会再显示第二个全高视图。行 renderer 为 terminal、read、diff、search 和 web 卡片各复用同一个纯 card model，image 卡片的图库经由工具自有 `tool.call.images` slot 渲染，其下显示完整的记录路径以及每张附件图片的像素尺寸（缩小时附原图尺寸）和字节数。这些 model 校验原始调用参数、结果内容、失败状态、持久 metadata、PTC dispatch 的 `parentCallId` 与会话路径信息。不受支持或格式错误的输入使用压平的工具结果文本。文件路径摘要经属主的 `openFile` 打开文件，chat 视图把它路由到右侧 Sidebar 的文本预览；`inspect` 打开轨迹视图；该视图不可用时不提供此回调，卡片随之隐藏 Inspect。terminal、diff、read、search 与 web 卡片的上限与 fallback 规则仍由 [ui-primitives README](../ui-primitives/README.zh.md) 负责；image 卡片的 fallback 规则由本包内的 card model 自行承载。
++每张卡片都直接在调用树中查看；选中调用后不会再显示第二个全高视图。行 renderer 为 terminal、read、diff、search 和 web 卡片各复用同一个纯 card model，image 卡片的图库经由工具自有 `tool.call.images` slot 渲染，其下在调用写明路径时显示记录路径，并显示每张附件图片的像素尺寸（缩小时附原图尺寸）和字节数。image 卡片只依据结果内容推导，因此每个携带图像的工具（文件读取、DevTools 截图、浏览器截取或日后新增的工具）在行展开时都会显示其像素；调用树是声明该 slot 的唯一入口，所以按 key 分发的行与通用后备渲染同一个图库。这些 model 校验原始调用参数、结果内容、失败状态、持久 metadata、PTC dispatch 的 `parentCallId` 与会话路径信息。不受支持或格式错误的输入使用压平的工具结果文本。文件路径摘要经属主的 `openFile` 打开文件，chat 视图把它路由到右侧 Sidebar 的文本预览；`inspect` 打开轨迹视图；该视图不可用时不提供此回调，卡片随之隐藏 Inspect。terminal、diff、read、search 与 web 卡片的上限与 fallback 规则仍由 [ui-primitives README](../ui-primitives/README.zh.md) 负责；image 卡片的 fallback 规则由本包内的 card model 自行承载。
+ 
+ 搜索卡片将值恰好为空字符串的 `include` 视为省略；类型错误、仅含空白的值、否定过滤器和逗号分隔列表仍使用通用显示。
+ 
 diff --git a/packages/client/ui-tool/src/client/apply.ts b/packages/client/ui-tool/src/client/apply.ts
 index 41cc937878..2fb788b5af 100644
 --- a/packages/client/ui-tool/src/client/apply.ts
@@ -35,7 +83,7 @@ index 41cc937878..2fb788b5af 100644
      inject: toolInject,
    }, ToolCallTree))
 diff --git a/packages/client/ui-tool/src/client/contract/slots.ts b/packages/client/ui-tool/src/client/contract/slots.ts
-index d3f45dc789..42911aea8f 100644
+index d3f45dc789..3a07b46816 100644
 --- a/packages/client/ui-tool/src/client/contract/slots.ts
 +++ b/packages/client/ui-tool/src/client/contract/slots.ts
 @@ -1,4 +1,5 @@
@@ -44,7 +92,21 @@ index d3f45dc789..42911aea8f 100644
  import type {
    HostObservable, InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime, SessionIdOf,
  } from '@deepseek-ai/dsh-client-ui-slots'
-@@ -28,20 +29,31 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
+@@ -15,10 +16,9 @@ import type { ToolFileInjected } from '../tool/file-menu.ts'
+ declare module '@deepseek-ai/dsh-client-ui-slots' {
+   interface SlotMap {
+     /**
+-     * Keyed Tool view dispatched by wire name, including custom tools.
+-     * Register with `key: '<tool name>'`; a typo never renders.
+-     * Occupied keys replace the view; unclaimed keys use the generic row. Owner
+-     * phase data includes `name` and lazy `args`; preparing arguments may be incomplete.
++     * Keyed Tool view dispatched by wire name, including custom tools (register with
++     * `key: '<tool name>'`; a typo never renders). Occupied keys replace the view; unclaimed
++     * keys use the generic row. Owner phase data has `name` and lazy `args`, possibly incomplete.
+      */
+     'tool.call.toolview': {
+       kind: 'keyed'
+@@ -28,20 +28,31 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
      /**
       * Durable images of a settled image-bearing Tool call, rendered through
       * the attachment presentation plugin. The Tool layer never imports an
@@ -85,20 +147,16 @@ index d3f45dc789..42911aea8f 100644
  /** Owner currency of the Tool image gallery slot: references plus the loader. */
  export interface ToolImagesOwnerProps {
    /** Durable references or submission-echo previews in result order. */
-@@ -68,6 +80,12 @@ export interface ToolCallCommonProps {
+@@ -68,6 +79,8 @@ export interface ToolCallCommonProps {
    openFile: (path: string, options?: OpenFileOptions) => void
    /** Chat-supplied, Gateway-authorized loader for durable images; Tool views do not manage attachment URLs. */
    loadImage: MessageImageLoader
-+  /**
-+   * Render this call's result images through the Tool image slot. The tree binds
-+   * the Gateway-authorized loader, so a row supplies only the references it drew
-+   * from the image card model.
-+   */
++  /** Render this call's result images through the Tool image slot; the tree binds the loader. */
 +  renderImages?: ToolImagesRenderer | undefined
    /** Inspect this call in the trajectory view when available. */
    inspect?: (() => void) | undefined
  }
-@@ -149,6 +167,6 @@ export type ToolHostInfoInjected = {
+@@ -149,6 +162,6 @@ export type ToolHostInfoInjected = {
  
  /** Full props of the Tool call-tree renderer registered as a tool-call Chat Node. */
  export type ToolTreeProps = PropsRuntime<'conversation.chat.node', 'tool-call'>

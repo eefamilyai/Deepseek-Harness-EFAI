@@ -8,7 +8,7 @@ Every file listed under **Patches** is an upstream-owned file this fork modifies
 That list is the whole merge cost of an upstream update, and the patches are the
 fork's side of it: each one applies onto the base commit above.
 
-Tier-2 files: **66** in **15** patch(es).
+Tier-2 files: **71** in **15** patch(es).
 
 ## Patches
 
@@ -39,10 +39,11 @@ Tier-2 files: **66** in **15** patch(es).
 - `scripts/package-dependency-policy.ts`
 - `scripts/verify-package-readme-model-experience.ts`
 
-### `patches/apps.patch` — 5 file(s)
+### `patches/apps.patch` — 6 file(s)
 
 - `apps/cli/package.json`
 - `apps/desktop-host/src/index.ts`
+- `apps/desktop/scripts/electron-builder-config.mjs`
 - `apps/desktop/src/main.ts`
 - `apps/desktop/src/paths.ts`
 - `apps/web/tests/built-boot.expected.e2e.ts`
@@ -72,9 +73,11 @@ Tier-2 files: **66** in **15** patch(es).
 
 - `packages/client/ui-settings/src/client/config-form.ts`
 
-### `patches/client-tool.patch` — 13 file(s)
+### `patches/client-tool.patch` — 15 file(s)
 
+- `packages/client/ui-tool/README.i18n.yaml`
 - `packages/client/ui-tool/README.md`
+- `packages/client/ui-tool/README.zh.md`
 - `packages/client/ui-tool/src/client/apply.ts`
 - `packages/client/ui-tool/src/client/contract/slots.ts`
 - `packages/client/ui-tool/src/client/tool/ToolCallTree.tsx`
@@ -88,9 +91,11 @@ Tier-2 files: **66** in **15** patch(es).
 - `packages/client/ui-tool/tests/preparing-rows.client.spec.tsx`
 - `packages/client/ui-tool/tests/tool-call-tree.client.spec.tsx`
 
-### `patches/client-primitives.patch` — 3 file(s)
+### `patches/client-primitives.patch` — 5 file(s)
 
+- `packages/client/ui-primitives/README.i18n.yaml`
 - `packages/client/ui-primitives/README.md`
+- `packages/client/ui-primitives/README.zh.md`
 - `packages/client/ui-primitives/src/markdown/MarkdownText.tsx`
 - `packages/client/ui-primitives/src/markdown/plain-text.ts`
 
@@ -161,7 +166,7 @@ A generator owns these. On an upstream update take upstream's side wholesale, th
 
 ## Fork-owned, no patch needed
 
-These 927 paths do not exist upstream, so no patch covers them and none can conflict.
+These 928 paths do not exist upstream, so no patch covers them and none can conflict.
 
 - `.agents/notes/implemented/architecture/2026-09-11-kernel-tools-seam-explicit-agent.i18n.yaml`
 - `.agents/notes/implemented/architecture/2026-09-11-kernel-tools-seam-explicit-agent.md`
@@ -192,6 +197,7 @@ These 927 paths do not exist upstream, so no patch covers them and none can conf
 - `.merge-port/MERGE-STATUS.md`
 - `.merge-port/apiproxy-and-fixtures.patch`
 - `.merge-port/merges/2026-10-28-0.2.2-alpha.2.md`
+- `.merge-port/merges/2026-11-09-0.2.2-rc.1.md`
 - `.recon/.gitignore`
 - `.recon/CONTINUE-model-dropdown.md`
 - `.recon/DEEPSEEK-WEB-GATEWAY.md`

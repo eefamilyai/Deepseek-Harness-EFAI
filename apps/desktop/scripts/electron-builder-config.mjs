@@ -21,6 +21,8 @@ import {
   scrubWindowsSigningEnvironment,
 } from './windows-sign.mjs'
 import { resolveDesktopAutoUpdateConfig } from './desktop-auto-update-environment.mjs'
+// DSH-FORK(desktop): the fork's unsigned installer needs an update feed. EXIT: upstream publishes an unsigned feed itself.
+import { resolveForkUpdateFeed } from './fork-update-feed.mjs'
 import { resolveDesktopBuildCommit } from './desktop-build-commit.mjs'
 import { resolveDesktopBuildVersion } from './desktop-build-version.mjs'
 import { resolveDesktopPolicyEnvironment } from './desktop-policy-environment.mjs'
@@ -269,6 +271,16 @@ export function createElectronBuilderConfig(
       differentialPackage: true,
     },
     detectUpdateChannel: false,
-    publish: update === undefined ? null : [{ provider: 'generic', url: update.publicUrl, channel: update.channel }],
+    publish: update === undefined ? forkFeedPublish(unsigned ? resolveForkUpdateFeed(env, resolvedPlatform) : undefined) : [{ provider: 'generic', url: update.publicUrl, channel: update.channel }],
   }
+}
+
+/**
+ * Express the fork's unsigned-installer feed as an electron-builder publish list.
+ * DSH-FORK(desktop): EXIT: upstream publishes an unsigned feed itself.
+ * @param {{ url: string, channel: 'nightly' } | undefined} feed - Resolved fork feed.
+ * @returns {null | Array<{ provider: 'generic', url: string, channel: 'nightly' }>} Publish list; null embeds no update source.
+ */
+function forkFeedPublish(feed) {
+  return feed === undefined ? null : [{ provider: 'generic', url: feed.url, channel: feed.channel }]
 }
