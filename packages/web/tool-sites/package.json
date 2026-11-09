@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-tool-sites",
   "description": "The site tool: publish static web pages the agent builds (illustrations, slide decks, explainers, charts) at https://<name>.<zone> through GitHub Pages and deSEC DNS",
-  "version": "0.2.2-alpha.4",
+  "version": "0.2.2-rc.1",
   "publishConfig": {
     "access": "restricted"
   },
@@ -27,7 +27,8 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@deepseek-ai/schemastery": "workspace:~"
+    "@deepseek-ai/schemastery": "workspace:~",
+    "@noble/hashes": "^2.4.0"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:^",
