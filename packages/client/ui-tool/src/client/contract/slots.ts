@@ -11,18 +11,14 @@ import type {
 import type { MessageImageLoader, MessageImageSource } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { AskUserQuestionAnswerItem, AskUserQuestionItem } from '@deepseek-ai/dsh-user-questions/types'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
+import type { ToolFileInjected } from '../tool/file-menu.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface SlotMap {
     /**
-     * Keyed Tool call view dispatched by wire Tool name. Any name is allowed,
-     * including tools registered by your package. Register with
-     * `key: '<tool name>'`; a typo never renders.
-     *
-     * Registering an occupied key replaces its view; unclaimed keys use the
-     * generic row. The owner supplies the call identity and running
-     * or settled node through explicit phase props. Every stage supplies
-     * `name` and a lazy `args` view; preparing arguments may be incomplete.
+     * Keyed Tool view dispatched by wire name, including custom tools (register with
+     * `key: '<tool name>'`; a typo never renders). Occupied keys replace the view; unclaimed
+     * keys use the generic row. Owner phase data has `name` and lazy `args`, possibly incomplete.
      */
     'tool.call.toolview': {
       kind: 'keyed'
@@ -83,11 +79,7 @@ export interface ToolCallCommonProps {
   openFile: (path: string, options?: OpenFileOptions) => void
   /** Chat-supplied, Gateway-authorized loader for durable images; Tool views do not manage attachment URLs. */
   loadImage: MessageImageLoader
-  /**
-   * Render this call's result images through the Tool image slot. The tree binds
-   * the Gateway-authorized loader, so a row supplies only the references it drew
-   * from the image card model.
-   */
+  /** Render this call's result images through the Tool image slot; the tree binds the loader. */
   renderImages?: ToolImagesRenderer | undefined
   /** Inspect this call in the trajectory view when available. */
   inspect?: (() => void) | undefined
@@ -172,4 +164,4 @@ export type ToolHostInfoInjected = {
 export type ToolTreeProps = PropsRuntime<'conversation.chat.node', 'tool-call'>
   & PropsRenderSlots<'tool.call.toolview' | 'tool.call.images'>
   & PropsLocale<'conversation'>
-  & InjectFace<ToolHostInfoInjected>
+  & InjectFace<ToolHostInfoInjected & ToolFileInjected>

@@ -33,9 +33,10 @@ const unusedSeats = {
   useRemoteAccess: throwingSeat,
   useSessionAccess: throwingSeat,
   useWorkspaceAccess: throwingSeat,
+  useContextMenu: throwingSeat,
 } as Pick<ToolsSectionComponentProps, 'usePanelInfo' | 'useSessions' | 'useSessionStatus'
 | 'useSessionRetainInfo' | 'useWorkspaces' | 'useResource'
-| 'useRemoteAccess' | 'useSessionAccess' | 'useWorkspaceAccess'>
+| 'useRemoteAccess' | 'useSessionAccess' | 'useWorkspaceAccess' | 'useContextMenu'>
 
 /** Throws on call: a seat this spec deliberately leaves without a value. */
 function throwingSeat(): never {

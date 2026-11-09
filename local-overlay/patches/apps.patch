@@ -1,16 +1,7 @@
 diff --git a/apps/cli/package.json b/apps/cli/package.json
-index a77b89b9f2..7038d878a6 100644
+index 82f5ca2aec..4aa1302f8b 100644
 --- a/apps/cli/package.json
 +++ b/apps/cli/package.json
-@@ -1,7 +1,7 @@
- {
-   "name": "@deepseek-ai/dsh",
-   "description": "dsh CLI: profile launch, plugin management, and configuration inspection",
--  "version": "0.2.2-alpha.2",
-+  "version": "0.2.2-alpha.4",
-   "publishConfig": {
-     "access": "public"
-   },
 @@ -38,6 +38,8 @@
      "@deepseek-ai/dsh-compaction-basic": "workspace:*",
      "@deepseek-ai/dsh-compaction-tool-result-pruner": "workspace:*",
@@ -77,10 +68,10 @@ index 31bbbffe15..5f6e2f6f6e 100644
        packageManager: {
          command: process.execPath,
 diff --git a/apps/desktop/src/main.ts b/apps/desktop/src/main.ts
-index 4770fe83bf..b2168cb3e4 100644
+index d8d0e30c4c..bb167c0148 100644
 --- a/apps/desktop/src/main.ts
 +++ b/apps/desktop/src/main.ts
-@@ -264,6 +264,13 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
+@@ -265,6 +265,13 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
      show,
      ...(process.platform === 'win32' && primary ? {
        titleBarStyle: 'hidden' as const,

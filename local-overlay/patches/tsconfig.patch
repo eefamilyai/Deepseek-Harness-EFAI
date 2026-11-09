@@ -1,8 +1,8 @@
 diff --git a/tsconfig.client.json b/tsconfig.client.json
-index 26d88ff45e..0c27f05e60 100644
+index 8ef965c8ba..c577f43dd9 100644
 --- a/tsconfig.client.json
 +++ b/tsconfig.client.json
-@@ -168,6 +168,23 @@
+@@ -170,6 +170,23 @@
      { "path": "./packages/api/workspace-files/tsconfig.client.json" },
      { "path": "./packages/client/web" },
      { "path": "./packages/context/file-reference" },
@@ -28,10 +28,10 @@ index 26d88ff45e..0c27f05e60 100644
    ]
  }
 diff --git a/tsconfig.host.json b/tsconfig.host.json
-index 2ac375604b..a2178c732d 100644
+index b3a36750e6..4cf77528a6 100644
 --- a/tsconfig.host.json
 +++ b/tsconfig.host.json
-@@ -289,6 +289,7 @@
+@@ -297,6 +297,7 @@
      { "path": "./packages/client/ui-chat/tsconfig.host.json" },
      { "path": "./packages/client/ui-conversation/tsconfig.host.json" },
      { "path": "./packages/client/ui-settings/tsconfig.host.json" },
@@ -39,7 +39,7 @@ index 2ac375604b..a2178c732d 100644
      { "path": "./packages/client/ui-settings-general/tsconfig.host.json" },
  
      { "path": "./packages/host/product-telemetry-otel" },
-@@ -493,6 +494,7 @@
+@@ -502,6 +503,7 @@
      { "path": "./packages/compaction/compaction-basic" },
      { "path": "./packages/compaction/command-compact" },
      { "path": "./packages/compaction/compaction-tool-result-pruner" },
@@ -47,7 +47,7 @@ index 2ac375604b..a2178c732d 100644
      { "path": "./packages/compaction/compaction-image-offload" },
      { "path": "./packages/web/web" },
      { "path": "./packages/web/web-search-exa" },
-@@ -583,6 +585,36 @@
+@@ -592,6 +594,36 @@
      { "path": "./apps/cli" },
      { "path": "./apps/plugin-market-generator" },
      { "path": "./apps/desktop-host" },

@@ -3,8 +3,9 @@
 // a settled call's persisted metadata and raw envelope, and the chat tool row that
 // consumes it — the keyed ReadImageRow composing ToolRow with the image card as its
 // collapsed-by-default expanded body. Also pins the keyed 'read_image' toolview
-// registration (including its `tool.call.images` child-slot declaration) and the
-// text that stays readable when the attachment slot renders nothing.
+// registration (which declares no child slot: the Tool call tree owns the
+// `tool.call.images` slot) and the text that stays readable when the attachment
+// slot renders nothing.
 //
 // The image card differs from every other card in one load-bearing way: its bytes
 // are a Gateway-authorized attachment, so the row cannot draw them itself. It
@@ -15,7 +16,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useDisclosure } from '@deepseek-ai/dsh-client-ui-chat/src/client/chat/use-disclosure.ts'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { Context } from '@deepseek-ai/cordis'
-import { bindSnapshotSelector, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
+import { contextMenuHook, bindSnapshotSelector, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
 import type { StartedToolCall, ToolResultNode } from '@deepseek-ai/dsh-client-ui-chat/client'
@@ -287,6 +288,7 @@ describe('ReadImageRow keyed toolview', () => {
     loader: MessageImageLoader = loadImage,
   ): Parameters<typeof ReadImageRow>[0] => ({
     useDisclosure, callId: 'c1', toolName: 'read_image', ...('kind' in block ? { phase: 'result' as const, block: block } : { phase: block.phase, block: block }), openFile: vi.fn(), renderImages, loadImage: loader,
+    useContextMenu: contextMenuHook(), resolveFilePath: path => path,
     sessionId: SID, useSessions: bindSnapshotSelector(list()),
     t,
   } as Parameters<typeof ReadImageRow>[0])
@@ -400,11 +402,11 @@ describe('ReadImageRow keyed toolview', () => {
       },
     } } as unknown as Context
     readImageToolview.apply(ctx)
-    expect(registered).toEqual([{
+    expect(registered).toMatchObject([{
       name: 'tool.call.toolview',
       key: 'read_image',
       locale: 'conversation',
     }])
-    expect(readImageToolview.inject).toEqual(['slots'])
+    expect(readImageToolview.inject).toEqual(['slots', 'sessions'])
   })
 })

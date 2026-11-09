@@ -7,12 +7,6 @@
   ],
   "patchGroups": [
     {
-      "name": "liveshare",
-      "paths": [
-        "packages/experimental/liveshare/"
-      ]
-    },
-    {
       "name": "job-kind-augmentation",
       "paths": [
         "packages/experimental/tool-terminal/",
@@ -98,18 +92,6 @@
         "packages/client/ui-skill/",
         "packages/client/ui-theme/",
         "packages/client/ui-tool/"
-      ]
-    },
-    {
-      "name": "client-schedule",
-      "paths": [
-        "packages/client/ui-schedule/"
-      ]
-    },
-    {
-      "name": "schedule",
-      "paths": [
-        "packages/schedule/"
       ]
     },
     {

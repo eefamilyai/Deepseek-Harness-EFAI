@@ -19,28 +19,34 @@ interface Task {
   title: string
   prompt: string
   scheduledAt: string
+  status?: 'active' | 'paused' | 'ended'
+  target?: { kind: 'session' | 'new'; sessionId?: string }
+  updatedAt?: string
 }
 
-/** A schedule service holding tasks in creation order, with a switch to refuse updates. */
+/** A schedule service holding Host tasks in creation order, with a switch to refuse edits. */
 function scheduleStub(initial: Task[] = []) {
-  const tasks = [...initial]
+  const tasks: Task[] = initial.map(task => ({ status: 'active', target: { kind: 'session', sessionId: 's1' }, ...task }))
   let next = 0
-  let updateAnswer: 'ok' | 'conflict' | 'error' = 'ok'
+  let editAnswer: 'ok' | 'conflict' | 'deleted' = 'ok'
   return {
     tasks,
-    refuseUpdates(answer: 'conflict' | 'error') { updateAnswer = answer },
-    list: async () => tasks.map(task => ({ ...task })),
-    create: async (_sessionId: string, request: { prompt: string; title: string; at: string }) => {
-      const task: Task = { id: `t${String(++next)}`, kind: 'at', title: request.title, prompt: request.prompt, scheduledAt: new Date(request.at).toISOString() }
+    refuseEdits(answer: 'conflict' | 'deleted') { editAnswer = answer },
+    catalog: async () => tasks.map(task => ({ ...task })),
+    create: async (request: { title: string; prompt: string; timing: { kind: 'at'; at: string }; target: { kind: 'session'; sessionId: string } }) => {
+      const task: Task = {
+        id: `t${String(++next)}`, kind: 'at', title: request.title, prompt: request.prompt,
+        scheduledAt: new Date(request.timing.at).toISOString(), status: 'active', target: request.target, updatedAt: `u${String(next)}`,
+      }
       tasks.push(task)
       return { ...task }
     },
-    update: async (request: { id: string; prompt: string }) => {
-      if (updateAnswer === 'conflict') return { id: request.id, updated: false, code: 'schedule_conflict' }
-      if (updateAnswer === 'error') return { error: 'invalid_prompt' }
+    edit: async (request: { id: string; patch: { prompt: string }; expectedUpdatedAt: string | null }) => {
+      if (editAnswer === 'conflict') return { id: request.id, code: 'schedule_conflict' }
+      if (editAnswer === 'deleted') return { id: request.id, deleted: true }
       const task = tasks.find(item => item.id === request.id)!
-      task.prompt = request.prompt
-      return { id: task.id, updated: true, record: { ...task } }
+      task.prompt = request.patch.prompt
+      return { ...task }
     },
   }
 }
@@ -83,11 +89,14 @@ describe('titles', () => {
 })
 
 describe('the peakSend service', () => {
-  it('lists only its own waiting messages, earliest first', async () => {
+  it('lists only its own waiting messages for the Session, earliest first', async () => {
     const { service } = await harness([
       { id: 'late', kind: 'at', title: `${TITLE_PREFIX}late`, prompt: 'late', scheduledAt: '2026-10-12T11:00:00.000Z' },
       { id: 'mine', kind: 'at', title: 'Reminder', prompt: 'not mine', scheduledAt: AT },
       { id: 'early', kind: 'at', title: `${TITLE_PREFIX}early`, prompt: 'early', scheduledAt: AT },
+      { id: 'sent', kind: 'at', title: `${TITLE_PREFIX}sent`, prompt: 'sent', scheduledAt: AT, status: 'ended' },
+      { id: 'elsewhere', kind: 'at', title: `${TITLE_PREFIX}elsewhere`, prompt: 'elsewhere', scheduledAt: AT, target: { kind: 'session', sessionId: 's2' } },
+      { id: 'fresh', kind: 'at', title: `${TITLE_PREFIX}fresh`, prompt: 'fresh', scheduledAt: AT, target: { kind: 'new' } },
     ])
     expect(await service.pending('s1')).toEqual([
       { id: 'early', at: AT, text: 'early' },
@@ -98,7 +107,9 @@ describe('the peakSend service', () => {
   it('defers a message on its own at the requested time', async () => {
     const { service, schedule } = await harness()
     expect(await service.defer({ sessionId: 's1', text: '  ask later  ', at: AT, placement: 'alone' })).toEqual({ id: 't1', at: AT })
-    expect(schedule.tasks[0]).toMatchObject({ prompt: 'ask later', title: `${TITLE_PREFIX}ask later` })
+    expect(schedule.tasks[0]).toMatchObject({
+      prompt: 'ask later', title: `${TITLE_PREFIX}ask later`, target: { kind: 'session', sessionId: 's1' },
+    })
   })
 
   it('queues a message after the earlier one, at its time, and merges one into it', async () => {
@@ -125,10 +136,10 @@ describe('the peakSend service', () => {
       expect(error.message).toBe(message)
       expect(error.details).toEqual({ sessionId: 's1' })
     }
-    schedule.refuseUpdates('conflict')
+    schedule.refuseEdits('conflict')
     expect((await rejection(service.defer({ sessionId: 's1', text: 'x', at: AT, placement: 'together', earlierId: 't1' }))).message)
       .toBe('the earlier message could not be changed (schedule_conflict)')
-    schedule.refuseUpdates('error')
+    schedule.refuseEdits('deleted')
     expect((await rejection(service.defer({ sessionId: 's1', text: 'x', at: AT, placement: 'together', earlierId: 't1' }))).message)
       .toBe('the earlier message could not be changed')
   })

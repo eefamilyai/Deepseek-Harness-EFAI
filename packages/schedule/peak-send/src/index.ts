@@ -24,7 +24,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
-import type { AtScheduleRecord, ScheduleRecord } from '@deepseek-ai/dsh-schedule'
+import type { AtScheduleRecord, ScheduleCatalogEntry } from '@deepseek-ai/dsh-schedule'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { DeferRequest, DeferResult, DeferredSend } from './types.ts'
 
@@ -56,12 +56,15 @@ export function titleFor(text: string): string {
   return TITLE_PREFIX + (line.length > room ? `${line.slice(0, room - 1)}…` : line)
 }
 
+/** A stored task that is a deferred message. */
+export type DeferredEntry = ScheduleCatalogEntry & AtScheduleRecord
+
 /**
  * Whether a task is a message this service deferred.
  * @param record - a stored task.
  * @returns true for a one-shot task carrying the prefix.
  */
-export function isDeferred(record: ScheduleRecord): record is AtScheduleRecord {
+export function isDeferred(record: ScheduleCatalogEntry): record is DeferredEntry {
   return record.kind === 'at' && record.title.startsWith(TITLE_PREFIX)
 }
 
@@ -82,12 +85,11 @@ export class PeakSend extends TypertRemoteService {
   /**
    * The messages a Session holds for an off-peak send, earliest first.
    * @param sessionId - the Session.
-   * @returns its deferred messages.
+   * @returns its deferred messages that have not been delivered.
    */
   @Remote
   async pending(sessionId: string): Promise<DeferredSend[]> {
-    const records = await this.ctx.schedule.list({ sessionId: sessionId as SessionId })
-    return records.filter(isDeferred)
+    return (await this.waiting(sessionId))
       .map(record => ({ id: record.id, at: record.scheduledAt, text: record.prompt }))
       .toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at))
   }
@@ -106,17 +108,18 @@ export class PeakSend extends TypertRemoteService {
       if (text === '') throw new Error('a deferred message needs text')
       const sessionId = request.sessionId as SessionId
       if (request.placement === 'alone') return await this.create(sessionId, text, request.at)
-      const earlier = (await this.ctx.schedule.list({ sessionId })).filter(isDeferred)
-        .find(record => record.id === request.earlierId)
+      const earlier = (await this.waiting(sessionId)).find(record => record.id === request.earlierId)
       if (earlier === undefined) throw new Error('the earlier deferred message is no longer waiting')
       if (request.placement === 'after') return await this.create(sessionId, text, earlier.scheduledAt)
-      const result = await this.ctx.schedule.update({
-        sessionId, id: earlier.id, expected: earlier, prompt: `${earlier.prompt}${JOIN}${text}`,
+      const result = await this.ctx.schedule.edit({
+        id: earlier.id,
+        action: 'update',
+        patch: { prompt: `${earlier.prompt}${JOIN}${text}` },
+        expectedUpdatedAt: earlier.updatedAt ?? null,
       })
-      if (!('record' in result)) {
-        throw new Error('code' in result ? `the earlier message could not be changed (${result.code})` : 'the earlier message could not be changed')
-      }
-      return { id: result.record.id, at: result.record.scheduledAt }
+      if ('code' in result) throw new Error(`the earlier message could not be changed (${result.code})`)
+      if ('deleted' in result) throw new Error('the earlier message could not be changed')
+      return { id: result.id, at: result.scheduledAt }
     } catch (error: unknown) {
       throw new RemoteError(
         'peakSend/defer-rejected',
@@ -128,7 +131,17 @@ export class PeakSend extends TypertRemoteService {
   }
 
   /**
-   * Create one deferred task.
+   * The deferred messages still waiting to be delivered into one Session.
+   * @param sessionId - the receiving Session.
+   * @returns its active deferred tasks, in catalog order.
+   */
+  private async waiting(sessionId: SessionId | string): Promise<DeferredEntry[]> {
+    return (await this.ctx.schedule.catalog()).filter(isDeferred)
+      .filter(record => record.status === 'active' && record.target.kind === 'session' && record.target.sessionId === sessionId)
+  }
+
+  /**
+   * Create one deferred task that delivers into the Session.
    * @param sessionId - the receiving Session.
    * @param text - the trimmed message.
    * @param at - the send instant.
@@ -136,7 +149,12 @@ export class PeakSend extends TypertRemoteService {
    */
   private async create(sessionId: SessionId, text: string, at: string): Promise<DeferResult> {
     if (Number.isNaN(Date.parse(at))) throw new Error(`"${at}" is not a time`)
-    const record = await this.ctx.schedule.create(sessionId, { prompt: text, title: titleFor(text), at })
+    const record = await this.ctx.schedule.create({
+      title: titleFor(text),
+      prompt: text,
+      timing: { kind: 'at', at },
+      target: { kind: 'session', sessionId },
+    })
     return { id: record.id, at: record.scheduledAt }
   }
 }

@@ -1,8 +1,8 @@
 diff --git a/packages/core/tools/tests/gen-tool-catalog.spec.ts b/packages/core/tools/tests/gen-tool-catalog.spec.ts
-index 4948fdb66f..bff79886ba 100644
+index 0840ec5138..3a41ad6921 100644
 --- a/packages/core/tools/tests/gen-tool-catalog.spec.ts
 +++ b/packages/core/tools/tests/gen-tool-catalog.spec.ts
-@@ -30,8 +30,12 @@ describe('gen-tool-catalog collectToolCatalog', () => {
+@@ -31,8 +31,12 @@ describe('gen-tool-catalog collectToolCatalog', () => {
        'cordis_inspect_query',
        'create_goal', 'create_worktree', 'edit', 'exit_plan_mode', 'get_goal', 'glob', 'grep',
        'interrupt_agent', 'interrupt_agent', 'job_kill', 'job_list', 'job_output',
@@ -13,6 +13,6 @@ index 4948fdb66f..bff79886ba 100644
 +      'list_subagent_models', 'load_workspace_dependencies', 'lsp',
 +      // DSH-FORK(kernel): fork edit on an upstream-owned file. EXIT: follows scripts/gen-tool-catalog.ts.
 +      'notebook_edit', 'plugin_manager', 'plugin_market', 'present', 'propose_action', 'pwsh', 'pwsh', 'ralph',
-       'read', 'read_image', 'read_mcp_resource', 'run_code', 'schedule_create', 'schedule_delete',
-       'schedule_list', 'schedule_update', 'send_message', 'send_message', 'session_event_read', 'session_event_search',
+       'read', 'read_image', 'read_mcp_resource', 'run_code', 'schedule_create', 'schedule_edit',
+       'schedule_list', 'schedule_view', 'send_message', 'send_message', 'session_event_read', 'session_event_search',
        'session_event_trace', 'session_search', 'session_trace', 'skill', 'spawn_teammate',

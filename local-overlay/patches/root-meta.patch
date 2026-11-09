@@ -69,7 +69,7 @@ index dd91db8bf1..0000000000
 -      - "kind/dependency"
 -      - "area/infra"
 diff --git a/.gitignore b/.gitignore
-index 3cb86ce87d..66c7d00c8e 100644
+index 4d52487a06..2cea36cd92 100644
 --- a/.gitignore
 +++ b/.gitignore
 @@ -36,6 +36,10 @@ python/sdk-runtime/src/deepseek_harness_runtime/runtime/
@@ -83,11 +83,10 @@ index 3cb86ce87d..66c7d00c8e 100644
  apps/web/dist/
  .artifacts/
  .dsh-build/
-@@ -47,3 +51,83 @@ worktrees/
- .agents/worktrees/
+@@ -48,5 +52,85 @@ worktrees/
  .typert-*/
  native/system/test/bin/
-+
+ 
 +# DeepSeek web credentials (token, WAF cookie, login password) — never commit
 +ds_config.json
 +**/ds_config.json
@@ -167,18 +166,13 @@ index 3cb86ce87d..66c7d00c8e 100644
 +
 +# The packed copy of the Kiln runtime (scripts/pack-kiln.mjs); the source is python/kiln/runtime.
 +packages/kernel/kernel-python/kiln/
++
+ # Generated company-signed CUA release record.
+ /packages/experimental/cua-macos/cua-helper.json
 diff --git a/package.json b/package.json
-index 9dccd6008b..a9649d17ad 100644
+index c4f130943d..6a81838037 100644
 --- a/package.json
 +++ b/package.json
-@@ -1,6 +1,6 @@
- {
-   "name": "@deepseek-ai/dsh-root",
--  "version": "0.2.2-alpha.2",
-+  "version": "0.2.2-alpha.4",
-   "license": "MIT",
-   "private": true,
-   "type": "module",
 @@ -108,6 +108,9 @@
      "verify-md-links": "tsx scripts/verify-md-links.ts",
      "verify-doc-site-fragments": "tsx scripts/verify-doc-site-fragments.ts",

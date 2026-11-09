@@ -131,3 +131,6 @@ standalone/_*
 
 # The packed copy of the Kiln runtime (scripts/pack-kiln.mjs); the source is python/kiln/runtime.
 packages/kernel/kernel-python/kiln/
+
+# Generated company-signed CUA release record.
+/packages/experimental/cua-macos/cua-helper.json

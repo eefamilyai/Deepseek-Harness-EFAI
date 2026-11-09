@@ -1,5 +1,5 @@
 diff --git a/scripts/gen-cordis-catalog.ts b/scripts/gen-cordis-catalog.ts
-index 001bd59229..c7cc87b03f 100644
+index 24abebb2e5..b7d74d6029 100644
 --- a/scripts/gen-cordis-catalog.ts
 +++ b/scripts/gen-cordis-catalog.ts
 @@ -79,6 +79,11 @@ export const SERVICE_PAGE: Record<string, string> = {
@@ -24,7 +24,7 @@ index 001bd59229..c7cc87b03f 100644
    inspector: 'extensions.md',
    webServer: 'web-server.md',
    webApp: 'web-server.md',
-@@ -295,6 +303,19 @@ export const EVENT_WALK_EXEMPTIONS: Record<string, string> = {
+@@ -299,6 +307,17 @@ export const EVENT_WALK_EXEMPTIONS: Record<string, string> = {
   * appear on more than one page.
   */
  export const LINK_MAP: Readonly<Record<string, string>> = {
@@ -33,8 +33,6 @@ index 001bd59229..c7cc87b03f 100644
 +  DeferredSend: 'schedule.md',
 +  DeferRequest: 'schedule.md',
 +  DeferResult: 'schedule.md',
-+  ScheduleCreateTaskRequest: 'schedule.md',
-+  ScheduleCreateTaskResult: 'schedule.md',
 +  SkillsCatalog: 'skills.md',
 +  SkillDocument: 'skills.md',
 +  SkillBuilderStart: 'skills.md',
@@ -44,7 +42,7 @@ index 001bd59229..c7cc87b03f 100644
    Principal: 'typert.md',
    PrincipalMap: 'typert.md',
    RemoteAccessResource: 'typert.md',
-@@ -435,6 +456,13 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
+@@ -444,6 +463,13 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
    LlmNativeAuth: 'llm-streaming.md',
    LlmModelDiscoveryRequest: 'llm-streaming.md',
    LlmDiscoveredModel: 'llm-streaming.md',
@@ -58,7 +56,7 @@ index 001bd59229..c7cc87b03f 100644
    ResolvedRetryPolicy: 'llm-streaming.md',
    Message: 'llm-streaming.md',
    MessageSource: 'llm-streaming.md',
-@@ -1003,6 +1031,22 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
+@@ -1028,6 +1054,22 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
    PresetMetadata: 'preset display text is owned by packages/preset/agent-preset-registry/README.md',
    BashEnvContributor: 'service-local extension type is owned by packages/shell/tool-bash/src/index.ts',
    BashEnvVariableInfo: 'service-local metadata type is owned by packages/shell/tool-bash/src/index.ts',
@@ -82,7 +80,7 @@ index 001bd59229..c7cc87b03f 100644
    ManualCompactAgentContext: 'manual compaction service input is owned by packages/compaction/compaction/src/index.ts',
    ClientResponse: 'wire response message is owned by packages/client/connection/src/rpc.ts',
 diff --git a/scripts/gen-doc-graphs.ts b/scripts/gen-doc-graphs.ts
-index 158ef7d46f..97eec2b63f 100644
+index 0705e66a45..8357b73bc8 100644
 --- a/scripts/gen-doc-graphs.ts
 +++ b/scripts/gen-doc-graphs.ts
 @@ -295,10 +295,52 @@ const SERVICE_ROLES: ServiceRole[] = [
@@ -137,11 +135,11 @@ index 158ef7d46f..97eec2b63f 100644
 +    note: 'A backend owns one namespace that survives across calls; the tool runs a cell in it and returns the captured output.',
 +  },
    {
-     key: 'deepseekLlmApiExtensions',
-     pkg: 'deepseek-llm-api-extensions',
-@@ -704,6 +746,22 @@ const SERVICE_ROLES: ServiceRole[] = [
+     key: 'sessionLogDeepSeek',
+     pkg: 'session-log-deepseek',
+@@ -712,6 +754,22 @@ const SERVICE_ROLES: ServiceRole[] = [
      mode: 'core',
-     note: 'Stores tasks independently of Session activation and queues due messages in the original Session.',
+     note: 'Stores tasks independently of Session activation and queues due messages in each task\'s target Session.',
    },
 +  // DSH-FORK(all): the fork's own services, beside the upstream domains they extend.
 +  {
@@ -163,7 +161,7 @@ index 158ef7d46f..97eec2b63f 100644
      key: 'goals',
      pkg: 'goal',
 diff --git a/scripts/gen-tool-catalog.ts b/scripts/gen-tool-catalog.ts
-index 15f4ca2ddb..84340588dd 100644
+index 5713199b1b..31e265723f 100644
 --- a/scripts/gen-tool-catalog.ts
 +++ b/scripts/gen-tool-catalog.ts
 @@ -57,6 +57,8 @@ import * as ToolCordis from '@deepseek-ai/dsh-tool-cordis'
@@ -208,7 +206,7 @@ index 15f4ca2ddb..84340588dd 100644
    {
      pkg: '@deepseek-ai/dsh-tool-terminal',
      dir: 'tool-terminal',
-@@ -718,6 +739,38 @@ const TOOL_PACKAGES: ToolPackage[] = [
+@@ -719,6 +740,38 @@ const TOOL_PACKAGES: ToolPackage[] = [
      note:
        'web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps.',
    },
@@ -262,10 +260,10 @@ index 21ad78761d..61cc27804f 100644
    '@deepseek-ai/dsh-computer-use/brand': ['ComputerUseProviderName'],
    '@deepseek-ai/dsh-credentials': ['credentialKey'],
 diff --git a/scripts/verify-package-readme-model-experience.ts b/scripts/verify-package-readme-model-experience.ts
-index 1bd528fa66..344366a612 100644
+index 09dbf45585..1d705b1dee 100644
 --- a/scripts/verify-package-readme-model-experience.ts
 +++ b/scripts/verify-package-readme-model-experience.ts
-@@ -40,6 +40,13 @@ const NO_MODEL_EXPERIENCE_SECTION: Readonly<Record<string, string>> = {
+@@ -41,6 +41,13 @@ const NO_MODEL_EXPERIENCE_SECTION: Readonly<Record<string, string>> = {
    'packages/util/values': 'The package only validates, snapshots, compares, freezes, or rejects caller-owned values; consumers own every model-facing use.',
    'packages/util/official-bundles': 'The package only lists bundle package names and their display metadata; the loaded plugin tree owns model context.',
    'packages/util/code-language': 'The package only maps a filename suffix to a syntax-highlighting language id; the read consumer owns the persisted hint.',
@@ -279,7 +277,7 @@ index 1bd528fa66..344366a612 100644
  }
  
  /**
-@@ -98,6 +105,22 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
+@@ -101,6 +108,22 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
    'packages/shell/pwsh-local': { kind: 'indirect', reason: 'The executor backend delegates model rendering to dsh-tool-pwsh.' },
    'packages/ptc-runtime/ptc-runtime': { kind: 'indirect', reason: 'The service interface delegates model rendering to PTC mode in dsh-tools.' },
    'packages/core/agent-tool-presentation': { kind: 'indirect', reason: 'The row only selects between the two projections dsh-tools owns; it registers no prompt, schema, or result of its own.' },

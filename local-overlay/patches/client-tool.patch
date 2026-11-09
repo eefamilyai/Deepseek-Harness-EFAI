@@ -1,8 +1,8 @@
 diff --git a/packages/client/ui-tool/README.md b/packages/client/ui-tool/README.md
-index 3854a5a92a..ae42c4b901 100644
+index 0b570147f7..719e21bb83 100644
 --- a/packages/client/ui-tool/README.md
 +++ b/packages/client/ui-tool/README.md
-@@ -43,7 +43,7 @@ ctx.slots.inject('tool.call.toolview', () =>
+@@ -45,7 +45,7 @@ ctx.slots.inject('tool.call.toolview', () =>
    }, BusinessToolRow))
  ```
  
@@ -11,7 +11,7 @@ index 3854a5a92a..ae42c4b901 100644
  
  ### Built-in views
  
-@@ -79,7 +79,7 @@ Tool Definitions own the [lazy argument view](../../util/values/README.md). Rows
+@@ -83,7 +83,7 @@ Tool Definitions own the [lazy argument view](../../util/values/README.md). Rows
  ### Cards
  
  
@@ -21,10 +21,10 @@ index 3854a5a92a..ae42c4b901 100644
  Search cards treat an exact empty `include` as omitted; invalid types, whitespace-only values, negated filters, and comma-separated lists remain generic.
  
 diff --git a/packages/client/ui-tool/src/client/apply.ts b/packages/client/ui-tool/src/client/apply.ts
-index e6a866d1b2..4dac86ba57 100644
+index 41cc937878..2fb788b5af 100644
 --- a/packages/client/ui-tool/src/client/apply.ts
 +++ b/packages/client/ui-tool/src/client/apply.ts
-@@ -37,6 +37,9 @@ export function apply(ctx: ClientContext): void {
+@@ -39,6 +39,9 @@ export function apply(ctx: ClientContext): void {
      locale: NS,
      children: {
        'tool.call.toolview': { kind: 'keyed', scope: 'session' },
@@ -35,7 +35,7 @@ index e6a866d1b2..4dac86ba57 100644
      inject: toolInject,
    }, ToolCallTree))
 diff --git a/packages/client/ui-tool/src/client/contract/slots.ts b/packages/client/ui-tool/src/client/contract/slots.ts
-index 9b16052b89..8dac9b4f3c 100644
+index d3f45dc789..42911aea8f 100644
 --- a/packages/client/ui-tool/src/client/contract/slots.ts
 +++ b/packages/client/ui-tool/src/client/contract/slots.ts
 @@ -1,4 +1,5 @@
@@ -44,7 +44,7 @@ index 9b16052b89..8dac9b4f3c 100644
  import type {
    HostObservable, InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime, SessionIdOf,
  } from '@deepseek-ai/dsh-client-ui-slots'
-@@ -31,20 +32,31 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
+@@ -28,20 +29,31 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
      /**
       * Durable images of a settled image-bearing Tool call, rendered through
       * the attachment presentation plugin. The Tool layer never imports an
@@ -85,7 +85,7 @@ index 9b16052b89..8dac9b4f3c 100644
  /** Owner currency of the Tool image gallery slot: references plus the loader. */
  export interface ToolImagesOwnerProps {
    /** Durable references or submission-echo previews in result order. */
-@@ -71,6 +83,12 @@ export interface ToolCallCommonProps {
+@@ -68,6 +80,12 @@ export interface ToolCallCommonProps {
    openFile: (path: string, options?: OpenFileOptions) => void
    /** Chat-supplied, Gateway-authorized loader for durable images; Tool views do not manage attachment URLs. */
    loadImage: MessageImageLoader
@@ -98,28 +98,28 @@ index 9b16052b89..8dac9b4f3c 100644
    /** Inspect this call in the trajectory view when available. */
    inspect?: (() => void) | undefined
  }
-@@ -152,6 +170,6 @@ export type ToolHostInfoInjected = {
+@@ -149,6 +167,6 @@ export type ToolHostInfoInjected = {
  
  /** Full props of the Tool call-tree renderer registered as a tool-call Chat Node. */
  export type ToolTreeProps = PropsRuntime<'conversation.chat.node', 'tool-call'>
 -  & PropsRenderSlots<'tool.call.toolview'>
 +  & PropsRenderSlots<'tool.call.toolview' | 'tool.call.images'>
    & PropsLocale<'conversation'>
-   & InjectFace<ToolHostInfoInjected>
+   & InjectFace<ToolHostInfoInjected & ToolFileInjected>
 diff --git a/packages/client/ui-tool/src/client/tool/ToolCallTree.tsx b/packages/client/ui-tool/src/client/tool/ToolCallTree.tsx
-index d6419aa205..f9db8d7d97 100644
+index 9355ddac42..f9533d747e 100644
 --- a/packages/client/ui-tool/src/client/tool/ToolCallTree.tsx
 +++ b/packages/client/ui-tool/src/client/tool/ToolCallTree.tsx
 @@ -1,7 +1,7 @@
  /** Root/subcall Tool composition with one keyed atomic dispatch path. */
- import { memo, useMemo, type ReactNode } from 'react'
+ import { memo, useCallback, useMemo, type ReactNode } from 'react'
  import type { ToolCallBlock } from '@deepseek-ai/dsh-client-ui-chat/client'
 -import type { ToolCallOwnerProps, ToolCallPhaseProps, ToolTreeProps } from '../contract/slots.ts'
 +import type { ToolCallOwnerProps, ToolCallPhaseProps, ToolImagesRenderer, ToolTreeProps } from '../contract/slots.ts'
  import { toolRowModel } from './models/tool-call-model.ts'
  import { GenericToolCard } from './toolviews/GenericToolCard.tsx'
  import css from './ToolCallTree.module.css'
-@@ -26,6 +26,14 @@ const ToolCall = memo(function ToolCall({
+@@ -27,6 +27,14 @@ const ToolCall = memo(function ToolCall({
    home?: string | undefined
    children?: ReactNode
  }) {
@@ -134,7 +134,7 @@ index d6419aa205..f9db8d7d97 100644
    const owner: ToolCallOwnerProps = useMemo(() => ({
      callId,
      toolName,
-@@ -34,9 +42,10 @@ const ToolCall = memo(function ToolCall({
+@@ -35,9 +43,10 @@ const ToolCall = memo(function ToolCall({
      cwd,
      home,
      loadImage,
@@ -147,13 +147,13 @@ index d6419aa205..f9db8d7d97 100644
      () => call.phase === 'result' && toolRowModel(toolName, call.block).autoReviewDenial !== null,
      [toolName, call],
 diff --git a/packages/client/ui-tool/src/client/tool/components/ToolRow.tsx b/packages/client/ui-tool/src/client/tool/components/ToolRow.tsx
-index fb1a92af5f..447e8df068 100644
+index 851a151226..13af50079e 100644
 --- a/packages/client/ui-tool/src/client/tool/components/ToolRow.tsx
 +++ b/packages/client/ui-tool/src/client/tool/components/ToolRow.tsx
-@@ -5,12 +5,12 @@ import {
-   TerminalBlock, TextShimmer, WebBlock,
+@@ -6,12 +6,12 @@ import {
    diffTotals,
  } from '@deepseek-ai/dsh-client-ui-primitives'
+ import type { ContextMenuTriggerProps } from '@deepseek-ai/dsh-client-ui-context-menu/client'
 -import type { PropsRenderSlots, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 +import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
  import type { OpenFileOptions, UseDisclosure } from '@deepseek-ai/dsh-client-ui-chat/client'
@@ -165,7 +165,7 @@ index fb1a92af5f..447e8df068 100644
  import { CHAT_SEARCH_MAX_LINES, type SearchCardModel } from '../models/search-card-model.ts'
  import {
    localizeTerminalCardModel, terminalBlockLabels, terminalExitLabel, type TerminalCardModel,
-@@ -69,13 +69,11 @@ export interface ToolRowProps {
+@@ -70,13 +70,11 @@ export interface ToolRowProps {
     */
    image?: ImageCardModel | null | undefined
    /**
@@ -183,7 +183,7 @@ index fb1a92af5f..447e8df068 100644
    search?: SearchCardModel | null | undefined
    web?: WebCardModelProps | null | undefined
    /** Read-only fields/list card derived from a successful recorded result. */
-@@ -137,8 +135,7 @@ export const ToolRow = memo(function ToolRow({
+@@ -142,8 +140,7 @@ export const ToolRow = memo(function ToolRow({
    diff,
    read,
    image,
@@ -193,7 +193,7 @@ index fb1a92af5f..447e8df068 100644
    search,
    web,
    details,
-@@ -161,7 +158,7 @@ export const ToolRow = memo(function ToolRow({
+@@ -167,7 +164,7 @@ export const ToolRow = memo(function ToolRow({
      : localizeTerminalCardModel(terminal, t), [terminal, t])
    const diffBody = diff ?? null
    const readBody = read ?? null
@@ -202,7 +202,7 @@ index fb1a92af5f..447e8df068 100644
      ? image
      : null
    const searchBody = search ?? null
-@@ -279,13 +276,9 @@ export const ToolRow = memo(function ToolRow({
+@@ -305,13 +302,9 @@ export const ToolRow = memo(function ToolRow({
                       flattened output, which JSON.stringifies the image block. They
                       stay visible when the attachment slot renders nothing. */
                    <div className={css.imageBody}>
@@ -218,7 +218,7 @@ index fb1a92af5f..447e8df068 100644
                        {imageBody.images.map(({ attachment }, index) => (
                          <div key={index}>
                            {attachment.originalDimensions === undefined
-@@ -367,7 +360,7 @@ export const ToolRow = memo(function ToolRow({
+@@ -393,7 +386,7 @@ export const ToolRow = memo(function ToolRow({
      </div>
    ) : undefined, [
      open, detailsBody, askQuestionBody, terminalBody, terminalLabels, diffBody, diffLabels, readBody, readLabels,
@@ -349,31 +349,31 @@ index f4bd7e660b..1f6c7928a0 100644
 +  return metaPath ?? (parentCallId !== undefined ? authored : null)
 +}
 diff --git a/packages/client/ui-tool/src/client/tool/models/tool-call-model.ts b/packages/client/ui-tool/src/client/tool/models/tool-call-model.ts
-index 0eb6c1334e..f308f82de8 100644
+index 9a2950915e..f16693118c 100644
 --- a/packages/client/ui-tool/src/client/tool/models/tool-call-model.ts
 +++ b/packages/client/ui-tool/src/client/tool/models/tool-call-model.ts
-@@ -60,6 +60,8 @@ const TOOL_VARIANTS: Record<string, ToolRowVariant> = {
-   write: 'write',
+@@ -61,6 +61,8 @@ const TOOL_VARIANTS: Record<string, ToolRowVariant> = {
    edit: 'edit',
+   apply_patch: 'edit',
    run_code: 'code',
 +  // DSH-FORK(kernel): fork edit on an upstream-owned file. EXIT: upstream models the kernel tool call.
 +  kernel: 'code',
    cordis_package_inspect: 'read',
    cordis_runtime_inspect: 'read',
    // The three run-control verbs take one package id and produce a receipt, so
-@@ -73,6 +75,7 @@ const TOOL_VARIANTS: Record<string, ToolRowVariant> = {
- 
+@@ -75,6 +77,7 @@ const TOOL_VARIANTS: Record<string, ToolRowVariant> = {
  /** Tool-owned titles that refine a generic row variant without replacing it. */
  const TOOL_TITLE_KEYS: Record<string, ToolTitleKey> = {
+   apply_patch: 'tool.title.applyPatch',
 +  kernel: 'tool.title.kernel',
    cordis_package_inspect: 'tool.title.inspect',
    cordis_runtime_inspect: 'tool.title.inspect',
    cordis_run: 'tool.title.runCordis',
 diff --git a/packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx b/packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx
-index bc0faacb13..371e7b3809 100644
+index 6ce48b990f..5d057ed3bf 100644
 --- a/packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx
 +++ b/packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx
-@@ -10,6 +10,7 @@ import { searchCardModel } from '../models/search-card-model.ts'
+@@ -11,6 +11,7 @@ import { searchCardModel } from '../models/search-card-model.ts'
  import { terminalCardModel, terminalFailed } from '../models/terminal-card-model.ts'
  import { webCardModel } from '../models/web-card-model.ts'
  import { toolRowModel, type ToolRowVariant } from '../models/tool-call-model.ts'
@@ -381,16 +381,16 @@ index bc0faacb13..371e7b3809 100644
  import { localizeAutoReviewDenial } from '../models/auto-review-denial.ts'
  import { ToolRow } from '../components/ToolRow.tsx'
  
-@@ -30,7 +31,7 @@ export type GenericToolCardProps = ToolCallOwnerProps & {
- }
+@@ -34,7 +35,7 @@ export type GenericToolCardProps = ToolCallOwnerProps & {
  
  /** @param props - current tool stage and locale. @returns its preparation or dispatched card. */
--export function GenericToolCard({ toolName, block, cwd, home, openFile, inspect, useDisclosure, t }: GenericToolCardProps) {
-+export function GenericToolCard({ toolName, block, cwd, home, openFile, inspect, renderImages, useDisclosure, t }: GenericToolCardProps) {
+ export function GenericToolCard({
+-  toolName, block, cwd, home, openFile, getFileTriggerProps, inspect, useDisclosure, t,
++  toolName, block, cwd, home, openFile, getFileTriggerProps, inspect, renderImages, useDisclosure, t,
+ }: GenericToolCardProps) {
    const model = toolRowModel(toolName, block, cwd, home)
    const autoReview = model.autoReviewDenial === null
-     ? null
-@@ -40,6 +41,10 @@ export function GenericToolCard({ toolName, block, cwd, home, openFile, inspect,
+@@ -45,6 +46,10 @@ export function GenericToolCard({
    const diff = diffCardModel(block)
    const search = searchCardModel(block)
    const web = webCardModel(block)
@@ -401,7 +401,7 @@ index bc0faacb13..371e7b3809 100644
    // A failing exit status is the terminal card's own error signal (the call
    // itself settles isError:false), surfaced through the row's error summary.
    const state = model.state === 'ok' && terminal !== null && terminalFailed(terminal)
-@@ -66,6 +71,8 @@ export function GenericToolCard({ toolName, block, cwd, home, openFile, inspect,
+@@ -72,6 +77,8 @@ export function GenericToolCard({
        read={read}
        search={search}
        web={web}
@@ -411,20 +411,20 @@ index bc0faacb13..371e7b3809 100644
        filePath={model.filePath}
        onOpenFile={singleFile ? openFile : undefined}
 diff --git a/packages/client/ui-tool/src/client/tool/toolviews/read-family-row.tsx b/packages/client/ui-tool/src/client/tool/toolviews/read-family-row.tsx
-index bd1ca438bd..ebc2546a38 100644
+index d9181716e2..6c5be20835 100644
 --- a/packages/client/ui-tool/src/client/tool/toolviews/read-family-row.tsx
 +++ b/packages/client/ui-tool/src/client/tool/toolviews/read-family-row.tsx
-@@ -8,7 +8,6 @@
- 
- import type { ReactNode } from 'react'
+@@ -10,7 +10,6 @@ import type { ReactNode } from 'react'
  import { IconBrowseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+ import type { ContextMenuBindings } from '@deepseek-ai/dsh-client-ui-context-menu/client'
+ import type { ToolFileInjected } from '../file-menu.ts'
 -import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
  import type { ToolCallViewProps } from '../../contract/slots.ts'
  import { toolRowModel } from '../models/tool-call-model.ts'
  import { ToolRow, type ToolRowProps } from '../components/ToolRow.tsx'
-@@ -16,16 +15,16 @@ import { ToolRow, type ToolRowProps } from '../components/ToolRow.tsx'
+@@ -18,16 +17,16 @@ import { ToolRow, type ToolRowProps } from '../components/ToolRow.tsx'
  /** Full row props of a read-family toolview: the runtime share plus its locale seat. */
- export type ReadFamilyRowProps = ToolCallViewProps & { t: ToolRowProps['t'] }
+ export type ReadFamilyRowProps = ToolCallViewProps & ToolFileInjected & { t: ToolRowProps['t'] }
  
 -/** read_image row props: the runtime share, the declared image child slot, and the locale seat. */
 -export type ReadImageRowProps = ReadFamilyRowProps & PropsRenderSlots<'tool.call.images'>
@@ -445,7 +445,7 @@ index bd1ca438bd..ebc2546a38 100644
  /**
   * Compose a read-family row: the shared chrome and model-derived fields, plus the
 diff --git a/packages/client/ui-tool/src/client/tool/toolviews/read-image-row.tsx b/packages/client/ui-tool/src/client/tool/toolviews/read-image-row.tsx
-index 14a41fb714..f903088157 100644
+index 2d45db3672..2329238b9c 100644
 --- a/packages/client/ui-tool/src/client/tool/toolviews/read-image-row.tsx
 +++ b/packages/client/ui-tool/src/client/tool/toolviews/read-image-row.tsx
 @@ -2,9 +2,10 @@
@@ -462,18 +462,25 @@ index 14a41fb714..f903088157 100644
  //
  // Claiming the `read_image` key suppresses the generic fallback for EVERY
  // read_image result, so this component must cover all of the tool's shapes, not
-@@ -28,19 +29,17 @@ import { CONVERSATION_NS as NS } from '../../locale.ts'
-  * slot this entry declares.
+@@ -25,24 +26,22 @@ import { CONVERSATION_NS as NS } from '../../locale.ts'
+ 
+ /**
+  * read_image row: the read-family chrome with the durably committed image as the
+- * row's collapsed-by-default card body, rendered through the `tool.call.images`
+- * slot this entry declares.
++ * row's collapsed-by-default card body, rendered through the renderer the Tool
++ * call tree supplies for the `tool.call.images` slot.
   */
  export function ReadImageRow(props: ReadImageRowProps) {
 -  const { block, renderSlot, loadImage } = props
 +  const { block, renderImages } = props
+   const { getTriggerProps } = props.useContextMenu()
    return readFamilyRow(props, {
      image: imageCardModel(block),
 -    renderSlot,
 -    loadImage,
 +    renderImages,
-   })
+   }, getTriggerProps)
  }
  
  /**
@@ -486,19 +493,31 @@ index 14a41fb714..f903088157 100644
   */
  export const readImageToolview = {
    name: 'read-image-toolview',
-@@ -55,7 +54,6 @@ export const readImageToolview = {
-         name: 'tool.call.toolview',
+@@ -58,7 +57,6 @@ export const readImageToolview = {
          key: 'read_image',
          locale: NS,
+         inject: toolFileInject(ctx),
 -        children: { 'tool.call.images': { kind: 'single', scope: 'session' } },
        }, ReadImageRow))
    },
  }
 diff --git a/packages/client/ui-tool/tests/image-card.client.spec.tsx b/packages/client/ui-tool/tests/image-card.client.spec.tsx
-index 5343cfed91..33a169af6b 100644
+index 943220addc..29811b6880 100644
 --- a/packages/client/ui-tool/tests/image-card.client.spec.tsx
 +++ b/packages/client/ui-tool/tests/image-card.client.spec.tsx
-@@ -21,12 +21,11 @@ import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts
+@@ -3,8 +3,9 @@
+ // a settled call's persisted metadata and raw envelope, and the chat tool row that
+ // consumes it — the keyed ReadImageRow composing ToolRow with the image card as its
+ // collapsed-by-default expanded body. Also pins the keyed 'read_image' toolview
+-// registration (including its `tool.call.images` child-slot declaration) and the
+-// text that stays readable when the attachment slot renders nothing.
++// registration (which declares no child slot: the Tool call tree owns the
++// `tool.call.images` slot) and the text that stays readable when the attachment
++// slot renders nothing.
+ //
+ // The image card differs from every other card in one load-bearing way: its bytes
+ // are a Gateway-authorized attachment, so the row cannot draw them itself. It
+@@ -21,12 +22,11 @@ import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts
  import type { StartedToolCall, ToolResultNode } from '@deepseek-ai/dsh-client-ui-chat/client'
  import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
  import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -512,7 +531,7 @@ index 5343cfed91..33a169af6b 100644
  import { imageCardModel } from '../src/client/tool/models/image-card-model.ts'
  import { ReadImageRow, readImageToolview } from '../src/client/tool/toolviews/read-image-row.tsx'
  
-@@ -88,15 +87,15 @@ const settled = (over?: Partial<ToolResultNode>): ToolResultNode => {
+@@ -88,15 +88,15 @@ const settled = (over?: Partial<ToolResultNode>): ToolResultNode => {
  }
  
  /**
@@ -535,7 +554,7 @@ index 5343cfed91..33a169af6b 100644
          'attachment' in image ? (
            <span key={image.attachment.attachmentId} data-image-id={image.attachment.attachmentId} />
          ) : (
-@@ -104,7 +103,7 @@ const stubRenderSlot = (): PropsRenderSlots<'tool.call.images'>['renderSlot'] =>
+@@ -104,7 +104,7 @@ const stubRenderSlot = (): PropsRenderSlots<'tool.call.images'>['renderSlot'] =>
          )
        ))}
      </div>
@@ -544,7 +563,7 @@ index 5343cfed91..33a169af6b 100644
  )
  
  /** Authenticated loader stand-in; the stub gallery never resolves it. */
-@@ -258,8 +257,16 @@ describe('imageCardModel', () => {
+@@ -258,8 +258,16 @@ describe('imageCardModel', () => {
      expect(withMeta?.path).toBe('shots/persisted.png')
    })
  
@@ -563,7 +582,7 @@ index 5343cfed91..33a169af6b 100644
      expect(imageCardModel(settled({ call: { name: 'read_image', argsRaw: '{"file_path":"  "}' } }))).toBeNull()
    })
  })
-@@ -276,10 +283,10 @@ describe('ReadImageRow keyed toolview', () => {
+@@ -276,10 +284,10 @@ describe('ReadImageRow keyed toolview', () => {
  
    const rowProps = (
      block: StartedToolCall | ToolResultNode,
@@ -573,10 +592,10 @@ index 5343cfed91..33a169af6b 100644
    ): Parameters<typeof ReadImageRow>[0] => ({
 -    useDisclosure, callId: 'c1', toolName: 'read_image', ...('kind' in block ? { phase: 'result' as const, block: block } : { phase: block.phase, block: block }), openFile: vi.fn(), renderSlot, loadImage: loader,
 +    useDisclosure, callId: 'c1', toolName: 'read_image', ...('kind' in block ? { phase: 'result' as const, block: block } : { phase: block.phase, block: block }), openFile: vi.fn(), renderImages, loadImage: loader,
+     useContextMenu: contextMenuHook(), resolveFilePath: path => path,
      sessionId: SID, useSessions: bindSnapshotSelector(list()),
      t,
-   } as Parameters<typeof ReadImageRow>[0])
-@@ -293,7 +300,7 @@ describe('ReadImageRow keyed toolview', () => {
+@@ -294,7 +302,7 @@ describe('ReadImageRow keyed toolview', () => {
      // (FILE_PATH_VARIANTS covers only read/write/edit), so the openable path the
      // row advertises would never be openable.
      const openFile = vi.fn()
@@ -585,7 +604,7 @@ index 5343cfed91..33a169af6b 100644
      expect(view.container.querySelector('[data-variant]')?.getAttribute('data-variant')).toBe('read')
      const link = view.container.querySelector('button[class*="fileLink"]')
      expect(link).not.toBeNull()
-@@ -302,23 +309,19 @@ describe('ReadImageRow keyed toolview', () => {
+@@ -303,23 +311,19 @@ describe('ReadImageRow keyed toolview', () => {
    })
  
    it('expands to the image, dispatched through the tool-owned image slot', () => {
@@ -613,7 +632,7 @@ index 5343cfed91..33a169af6b 100644
      toggleRow(view)
      const text = view.container.textContent ?? ''
      expect(text).not.toContain('"attachmentId"')
-@@ -328,7 +331,7 @@ describe('ReadImageRow keyed toolview', () => {
+@@ -329,7 +333,7 @@ describe('ReadImageRow keyed toolview', () => {
    })
  
    it('shows the full path once, then the image size, under the picture', () => {
@@ -622,7 +641,7 @@ index 5343cfed91..33a169af6b 100644
      toggleRow(view)
      const lines = [...view.container.querySelectorAll('[class*="imageMeta"] > div')].map(line => line.textContent)
      expect(lines).toEqual(['/w/app/shots/card.png', '1496x260px，24588 字节'])
-@@ -336,7 +339,7 @@ describe('ReadImageRow keyed toolview', () => {
+@@ -337,7 +341,7 @@ describe('ReadImageRow keyed toolview', () => {
  
    it('names the original size of a downscaled image', () => {
      const downscaled = { ...sampleImage, originalDimensions: { width: 2992, height: 520 } }
@@ -631,7 +650,7 @@ index 5343cfed91..33a169af6b 100644
      toggleRow(view)
      expect(view.container.textContent).toContain('1496x260px（由 2992x520px 缩小），24588 字节')
    })
-@@ -344,50 +347,50 @@ describe('ReadImageRow keyed toolview', () => {
+@@ -345,50 +349,50 @@ describe('ReadImageRow keyed toolview', () => {
    it('keeps appended non-envelope text under the picture', () => {
      const view = render(<ReadImageRow {...rowProps(settled({
        content: [...settled().content, { type: 'text', text: 'analysis: empty card' }],
@@ -696,19 +715,19 @@ index 5343cfed91..33a169af6b 100644
      const registered: { name: unknown; key?: unknown; children?: unknown }[] = []
      const ctx = { slots: {
        inject: (_name: string, callback: () => () => void) => callback(),
-@@ -401,7 +404,6 @@ describe('ReadImageRow keyed toolview', () => {
+@@ -402,7 +406,6 @@ describe('ReadImageRow keyed toolview', () => {
        name: 'tool.call.toolview',
        key: 'read_image',
        locale: 'conversation',
 -      children: { 'tool.call.images': { kind: 'single', scope: 'session' } },
      }])
-     expect(readImageToolview.inject).toEqual(['slots'])
+     expect(readImageToolview.inject).toEqual(['slots', 'sessions'])
    })
 diff --git a/packages/client/ui-tool/tests/preparing-rows.client.spec.tsx b/packages/client/ui-tool/tests/preparing-rows.client.spec.tsx
-index fe1086dcfe..0693504a2a 100644
+index 88ae88bd5d..464527490e 100644
 --- a/packages/client/ui-tool/tests/preparing-rows.client.spec.tsx
 +++ b/packages/client/ui-tool/tests/preparing-rows.client.spec.tsx
-@@ -29,7 +29,7 @@ function preparation(name: string, args = new PartialArguments()): Extract<Props
+@@ -32,7 +32,7 @@ function preparation(name: string, args = new PartialArguments()): Extract<Props
      phase: 'preparing', callId: 'call', toolName: name,
      block: { phase: 'preparing', args, callId: 'call', name, turn: 1, step: 1, time: 1, subCalls: [] },
      cwd: '/workspace', t: makeTranslate(en, common), useDisclosure, openFile: vi.fn(), loadImage: vi.fn(),
@@ -718,10 +737,10 @@ index fe1086dcfe..0693504a2a 100644
    } as Extract<Props, { phase: 'preparing' }>
  }
 diff --git a/packages/client/ui-tool/tests/tool-call-tree.client.spec.tsx b/packages/client/ui-tool/tests/tool-call-tree.client.spec.tsx
-index ba95f97801..9bc14074ca 100644
+index ab63e54639..4c2ac8e29c 100644
 --- a/packages/client/ui-tool/tests/tool-call-tree.client.spec.tsx
 +++ b/packages/client/ui-tool/tests/tool-call-tree.client.spec.tsx
-@@ -75,6 +75,33 @@ describe('ToolCallTree', () => {
+@@ -96,6 +96,33 @@ describe('ToolCallTree', () => {
      expect(owners.map(owner => owner.callId)).toEqual(['parent', 'child-42'])
    })
  

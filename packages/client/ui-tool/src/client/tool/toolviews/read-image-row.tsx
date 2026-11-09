@@ -18,6 +18,7 @@
 // content until `execute` returns, so a running read_image shows the summary row
 // alone.
 
+import { toolFileInject } from '../file-menu.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import { imageCardModel } from '../models/image-card-model.ts'
 import { readFamilyRow, type ReadImageRowProps } from './read-family-row.tsx'
@@ -25,15 +26,16 @@ import { CONVERSATION_NS as NS } from '../../locale.ts'
 
 /**
  * read_image row: the read-family chrome with the durably committed image as the
- * row's collapsed-by-default card body, rendered through the `tool.call.images`
- * slot this entry declares.
+ * row's collapsed-by-default card body, rendered through the renderer the Tool
+ * call tree supplies for the `tool.call.images` slot.
  */
 export function ReadImageRow(props: ReadImageRowProps) {
   const { block, renderImages } = props
+  const { getTriggerProps } = props.useContextMenu()
   return readFamilyRow(props, {
     image: imageCardModel(block),
     renderImages,
-  })
+  }, getTriggerProps)
 }
 
 /**
@@ -43,7 +45,7 @@ export function ReadImageRow(props: ReadImageRowProps) {
  */
 export const readImageToolview = {
   name: 'read-image-toolview',
-  inject: ['slots'],
+  inject: ['slots', 'sessions'],
   /**
    * Register the read_image row into the Tool-owned keyed view slot.
    * @param ctx - registrant context (disposal rides ctx.effect inside slots.register).
@@ -54,6 +56,7 @@ export const readImageToolview = {
         name: 'tool.call.toolview',
         key: 'read_image',
         locale: NS,
+        inject: toolFileInject(ctx),
       }, ReadImageRow))
   },
 }
