@@ -47,25 +47,6 @@ export async function secret(name: string, env: NodeJS.ProcessEnv, runner: Run, 
   }
 }
 
-/**
- * The GitHub token: `GITHUB_TOKEN`, `GH_TOKEN`, or the GitHub CLI's signed-in token.
- * @param env - the process environment.
- * @param runner - runs `gh auth token`.
- * @returns the token, or undefined.
- */
-export async function githubToken(env: NodeJS.ProcessEnv, runner: Run): Promise<string | undefined> {
-  for (const name of ['GITHUB_TOKEN', 'GH_TOKEN']) {
-    const value = env[name]?.trim()
-    if (value !== undefined && value !== '') return value
-  }
-  try {
-    const token = await runner('gh', ['auth', 'token'])
-    return token === '' ? undefined : token
-  } catch {
-    return undefined
-  }
-}
-
 /** Folders never published from a site folder. */
 const SKIP = new Set(['.git', 'node_modules', '.DS_Store', 'Thumbs.db'])
 

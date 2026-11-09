@@ -161,7 +161,7 @@ index 0705e66a45..8357b73bc8 100644
      key: 'goals',
      pkg: 'goal',
 diff --git a/scripts/gen-tool-catalog.ts b/scripts/gen-tool-catalog.ts
-index 5713199b1b..31e265723f 100644
+index 5713199b1b..299b0ac1ba 100644
 --- a/scripts/gen-tool-catalog.ts
 +++ b/scripts/gen-tool-catalog.ts
 @@ -57,6 +57,8 @@ import * as ToolCordis from '@deepseek-ai/dsh-tool-cordis'
@@ -217,12 +217,12 @@ index 5713199b1b..31e265723f 100644
 +    requires: ['ctx.tools'],
 +    writes: ['tool/call', 'tool/result'],
 +    async mount(ctx) {
-+      // Schema harvest never calls deSEC or GitHub: the tool's schema is
++      // Schema harvest never calls deSEC or Cloudflare: the tool's schema is
 +      // declared statically, and publishing only happens on an execution.
 +      await ctx.plugin(ToolSites)
 +    },
 +    note:
-+      'site publishes static pages the agent builds at <name>.<zone> through a public GitHub Pages repository and a deSEC CNAME record. The schema is independent of the credentials, so harvesting mounts it without reading DESEC_TOKEN or the GitHub CLI login.',
++      'site publishes static pages the agent builds at <name>.<zone> through a Cloudflare Pages project and a deSEC CNAME record. The schema is independent of the credentials, so harvesting mounts it without reading DESEC_TOKEN or CLOUDFLARE_PAGES_TOKEN.',
 +  },
 +  {
 +    pkg: '@deepseek-ai/dsh-tool-kernel',

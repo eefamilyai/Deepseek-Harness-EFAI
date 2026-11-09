@@ -51,7 +51,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-tool-workflow` | `workflow` | `ctx.tools`, `ctx.workflowEngine`, `ctx.systemPrompt`, `a calling Agent (exec.agent parents the script children)` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`, `web_search` | `ctx.tools`, `ctx.web`, `ctx.systemPrompt` | `tool/call`, `tool/result` | - | web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps. |
-| `@deepseek-ai/dsh-tool-sites` | `site` | `ctx.tools` | `tool/call`, `tool/result` | - | site publishes static pages the agent builds at <name>.<zone> through a public GitHub Pages repository and a deSEC CNAME record. The schema is independent of the credentials, so harvesting mounts it without reading DESEC_TOKEN or the GitHub CLI login. |
+| `@deepseek-ai/dsh-tool-sites` | `site` | `ctx.tools` | `tool/call`, `tool/result` | - | site publishes static pages the agent builds at <name>.<zone> through a Cloudflare Pages project and a deSEC CNAME record. The schema is independent of the credentials, so harvesting mounts it without reading DESEC_TOKEN or CLOUDFLARE_PAGES_TOKEN. |
 | `@deepseek-ai/dsh-tool-kernel` | `kernel` | `ctx.tools`, `ctx.kernel`, `ctx.systemPrompt`, `ctx.attachments` | `tool/call`, `tool/result` | - | kernel runs one cell in a namespace that persists across calls, so it is registered exclusive (no `isConcurrencySafe`): two overlapping cells would interleave their assignments and their captured output. Whether the model is offered it is the `kernel` switch of the `tool-roster` row, applied per turn. |
 
 <a id="deepseek-aidsh-plugin-manager"></a>
@@ -2921,7 +2921,7 @@ web_search and web_fetch keep provider selection behind ctx.web so model-visible
 
 ### `site`
 
-Publish a static web page or small web app at https://<name>.dshai.reggilion.com and show it to the user. Use it whenever a result is better seen than read: illustrations and animations (SVG, canvas, CSS), slide decks, interactive explainers and simulations, charts and dashboards, diagrams, reports, prototypes and mockups, small games. Actions: publish (create or replace a whole site: give `files` inline, or `dir`, an absolute local folder; index.html is required; relative links only; libraries from a CDN are fine), list (every site), status (DNS, Pages build, HTTPS certificate, and whether the address answers), remove (take a site down; its repository is archived, not deleted). Each site is a public GitHub repository served by GitHub Pages, so never publish secrets or private data. Publishing waits for the build; a NEW name can take a few minutes to resolve and up to ~30 minutes to get HTTPS (http works meanwhile). Republishing to an existing name updates it within a minute. Give the user the returned URL.
+Publish a static web page or small web app at https://<name>.dshai.reggilion.com and show it to the user. Use it whenever a result is better seen than read: illustrations and animations (SVG, canvas, CSS), slide decks, interactive explainers and simulations, charts and dashboards, diagrams, reports, prototypes and mockups, small games. Actions: publish (create or replace a whole site: give `files` inline, or `dir`, an absolute local folder; index.html is required; relative links only; libraries from a CDN are fine), list (every site), status (DNS, custom domain, deployment, and whether the address answers), secure (ask Cloudflare to validate a pending domain again), remove (take a site down and delete its project). Each site is a public page served by Cloudflare Pages, so never publish secrets or private data. Publishing waits for the deployment; a NEW name takes a few minutes for DNS and the HTTPS certificate (the returned URL says which works). Republishing to an existing name updates it within seconds. Give the user the returned URL.
 
 ```json
 {
@@ -2978,7 +2978,7 @@ Publish a static web page or small web app at https://<name>.dshai.reggilion.com
     },
     "wait_seconds": {
       "type": "integer",
-      "description": "publish: seconds to wait for the Pages build (default 90; 0 returns at once)."
+      "description": "publish: seconds to wait for the deployment (default 90; 0 returns at once)."
     }
   },
   "required": [
@@ -2989,7 +2989,7 @@ Publish a static web page or small web app at https://<name>.dshai.reggilion.com
 
 Source: [`packages/web/tool-sites/src/index.ts`](../packages/web/tool-sites/src/index.ts)
 
-site publishes static pages the agent builds at <name>.<zone> through a public GitHub Pages repository and a deSEC CNAME record. The schema is independent of the credentials, so harvesting mounts it without reading DESEC_TOKEN or the GitHub CLI login.
+site publishes static pages the agent builds at <name>.<zone> through a Cloudflare Pages project and a deSEC CNAME record. The schema is independent of the credentials, so harvesting mounts it without reading DESEC_TOKEN or CLOUDFLARE_PAGES_TOKEN.
 
 <a id="deepseek-aidsh-tool-kernel"></a>
 

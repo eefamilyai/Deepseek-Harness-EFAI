@@ -1,5 +1,5 @@
 ---
-description: "The site tool: publish static web pages the agent builds at https://<name>.<zone> through GitHub Pages and deSEC DNS."
+description: "The site tool: publish static web pages the agent builds at https://<name>.<zone> through Cloudflare Pages and deSEC DNS."
 kind: "package-reference"
 ---
 
@@ -32,38 +32,39 @@ Gives the agent a `site` tool that publishes a folder of HTML, CSS, and JavaScri
 |---|---|---|
 | `zone` | `dshai.reggilion.com` | The deSEC zone; each site is `<name>.<zone>`. |
 | `tokenEnv` | `DESEC_TOKEN` | The environment variable holding the deSEC API token for the zone. |
-| `owner` | empty | The GitHub account owning the site repositories; empty uses the signed-in account. |
-| `repoPrefix` | `dshai-` | Prefix of every site repository name. |
+| `cloudflareTokenEnv` | `CLOUDFLARE_PAGES_TOKEN` | The environment variable holding a Cloudflare API token with Account > Cloudflare Pages > Edit. |
+| `accountId` | empty | The Cloudflare account that owns the Pages projects; empty reads `CLOUDFLARE_ACCOUNT_ID`, then uses the token's only account. |
+| `projectPrefix` | `dshai-` | Prefix of every site's Pages project name. |
 | `ttl` | `900` | TTL of each CNAME record, in seconds (the zone's minimum). |
 | `noindex` | `true` | Give a site without its own `robots.txt` one that keeps search engines out. |
 
-Credentials are read at the first call, not at start-up. The deSEC token comes from the configured variable. On Windows the user's stored environment is also read, so a variable set after the Host started works. The GitHub token comes from `GITHUB_TOKEN`, `GH_TOKEN`, or `gh auth token`, and needs the `repo` scope.
+Credentials are read at the first call, not at start-up. Both tokens come from the configured environment variables. On Windows the user's stored environment is also read, so a variable set after the Host started works. The Cloudflare token needs only **Account > Cloudflare Pages > Edit**; it does not need any zone permission, because the DNS lives at deSEC.
 
 <a id="how-a-site-is-served"></a>
 ## How a site is served
 
-Each site is a public repository `<owner>/<repoPrefix><name>` served by GitHub Pages from `main`. A deSEC `CNAME` record points `<name>` at `<owner>.github.io.`, and GitHub issues the HTTPS certificate.
+Each site is a Cloudflare Pages project `<projectPrefix><name>` that holds one production deployment. The DNS zone stays at deSEC on purpose: the deSEC token can touch only `dshai.reggilion.com`, so a leaked token never reaches the records of the parent domain, and the Cloudflare token needs no zone access. A deSEC `CNAME` record points `<name>` at the project's `*.pages.dev` host, and Cloudflare validates the name through that record and issues the certificate itself.
 
-1. The DNS record is written first. GitHub requests a certificate only when the custom domain already resolves when it is set.
-2. One commit replaces the branch's whole content with the site's files plus `CNAME`, `.nojekyll`, and, with `noindex`, a `robots.txt`.
-3. Pages is turned on and the custom domain is set.
-4. The publish waits for the Pages build of that commit (default 90 seconds).
-5. If GitHub holds no certificate, the domain is set again, which asks again. Once the certificate is approved, HTTPS is enforced.
+1. The Pages project is created the first time.
+2. The custom domain `<name>.<zone>` is attached to the project. Cloudflare answers for a custom domain only after the project claims it; a CNAME alone ends in a 522.
+3. The deSEC `CNAME` is written, and the publish waits until deSEC's own nameservers answer it.
+4. The files are uploaded by Direct Upload: the assets Cloudflare lacks are sent under their BLAKE3 hashes, then one production deployment lists every path's hash. `_headers`, `_redirects`, and `_routes.json` travel beside the manifest as Pages configuration.
+5. The publish waits for the deployment (default 90 seconds). If the custom domain is not active, Cloudflare is asked to validate it again.
 
-A new name serves over HTTP within about two minutes; HTTPS follows once the certificate is rolled out, usually minutes. An existing site updates within a minute. `remove` deletes the DNS record first, then turns Pages off, then archives the repository, so the name never points at a Pages host that no longer claims it. Publishing the name again restores the archived repository. The token has no `delete_repo` scope, so repositories are never deleted.
+A new name serves over HTTP within a minute or two, and HTTPS follows once Cloudflare has validated the CNAME and issued the certificate, usually minutes. An existing site updates within seconds. The project also answers at `https://<project>.pages.dev` as soon as it is deployed. `remove` deletes the DNS record first, then detaches the domain, then deletes the project, so the name never points at a project that no longer claims it. Publishing the name again creates the project afresh.
 
 <a id="the-site-tool"></a>
 ## The `site` tool
 
 | Action | Arguments | Result |
 |---|---|---|
-| `publish` | `name`; `files` (`[{path, content, base64?}]`) or `dir` (absolute folder); `title`; `wait_seconds` | The URL (https once it serves, http before), the build state, the source repository, and notes on DNS and HTTPS timing. |
-| `list` | — | Every site with its URL and title; sites taken down or without a DNS name are marked. |
-| `status` | `name` | Repository, DNS record, Pages build, certificate, and what http and https answer. It also retries a missing certificate. |
+| `publish` | `name`; `files` (`[{path, content, base64?}]`) or `dir` (absolute folder); `title`; `wait_seconds` | The URL (https once it serves, http before), the deployment state, the project address, and notes on DNS and HTTPS timing. |
+| `list` | — | Every site with its URL and title; sites without a DNS name are marked. |
+| `status` | `name` | Project, DNS record, custom domain state, latest deployment, and what http and https answer. It also asks Cloudflare to validate a pending domain again. |
+| `secure` | `name` (optional) | Asks Cloudflare to validate pending domains again, for one site or every site, and reports what each host serves. |
 | `remove` | `name` | The steps taken. |
 
-A site needs `index.html` at its root. Paths must be relative and stay inside the site, and `.git` is refused. A publish allows at most 1000 files, 25 MB per file, and 75 MB in total. Names are DNS labels of 1-40 lowercase letters, digits, and inner hyphens; `www`, `mail`, `api`, `ns`, `ns1`, and `ns2` are reserved.
-
+A site needs `index.html` at its root. Paths must be relative and stay inside the site, and `.git` is refused. `_worker.js` is refused, since sites are static. A publish allows at most 1000 files, 25 MB per file, and 75 MB in total. Names are DNS labels of 1-40 lowercase letters, digits, and inner hyphens; `www`, `mail`, `api`, `ns`, `ns1`, and `ns2` are reserved. The site's title is stored as the deployment's commit message, so republishing without a title keeps it.
 <a id="kernel-helpers"></a>
 ## Kernel helpers
 
@@ -82,7 +83,7 @@ A site needs `index.html` at its root. Paths must be relative and stay inside th
 
 #### What the model sees
 
-The tool's description lists the uses (illustrations, slide decks, explainers, charts, diagrams, reports, prototypes, games), the four actions, that each site is a public repository and must never carry secrets, and the timing for a new name. The parameters are `action`, `name`, `files`, `dir`, `title`, and `wait_seconds`.
+The tool's description lists the uses (illustrations, slide decks, explainers, charts, diagrams, reports, prototypes, games), the five actions, that each site is a public page and must never carry secrets, and the timing for a new name. The parameters are `action`, `name`, `files`, `dir`, `title`, and `wait_seconds`.
 
 #### Token effect
 
@@ -96,6 +97,7 @@ The schema is fixed text, so it stays inside the cached tool prefix; enabling or
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- Static hosting only: no server code, and every site is a public repository and a public page.
-- A new name waits on GitHub for HTTPS. Instant HTTPS would need a Cloudflare token with Custom Hostnames permission, so sites could be served through the existing tunnel instead.
-- The account's other repositories are listed only to find site repositories; sites live under one account.
+- Static hosting only: no server code (`_worker.js` is refused), and every site is a public page.
+- A new name waits on Cloudflare to validate the CNAME and issue the certificate; the project's own `*.pages.dev` address works meanwhile.
+- One Pages project per site, so the account's project limit (100 on the free plan) caps the number of sites.
+- The Cloudflare token needs the Pages permission, which is separate from the tunnel and DNS token: a token without it is refused with a 403 on the first publish.

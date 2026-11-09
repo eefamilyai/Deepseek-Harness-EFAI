@@ -14,7 +14,7 @@ On first start the Desktop puts the fork's bundles on its profile, so every plug
 |---|---|
 | Peak hours | A pill under the composer, and a dialog before a DeepSeek API message is sent at peak price: send anyway, schedule for when peak ends, or keep editing. Deferred messages queue or merge. |
 | Providers | A show/hide switch on every provider card; providers and plugin switches are kept the same across profiles. |
-| Sites | The `site` tool and kernel helpers publish agent-built pages at `https://<name>.dshai.reggilion.com` (needs `DESEC_TOKEN` and a GitHub login; see `packages/web/tool-sites/README.md`). |
+| Sites | The `site` tool and kernel helpers publish agent-built pages at `https://<name>.dshai.reggilion.com` (needs `DESEC_TOKEN` and `CLOUDFLARE_PAGES_TOKEN`; see `packages/web/tool-sites/README.md`). |
 | Kernel | A persistent Python kernel (Kiln) with file, search, vision, and real-window input helpers. |
 | Automation tasks, accounts, personalization | Scheduled tasks, DeepSeek web-account pool, and appearance settings including window transparency. |
 

@@ -4944,7 +4944,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-tool-sites`
 
 - `inject`: `tools`
-- `source`: [`packages/web/tool-sites/src/index.ts:44`](../packages/web/tool-sites/src/index.ts)
+- `source`: [`packages/web/tool-sites/src/index.ts:46`](../packages/web/tool-sites/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration. */
@@ -4953,10 +4953,12 @@ export interface Config {
   zone: string
   /** The environment variable holding the deSEC token. */
   tokenEnv: string
-  /** The GitHub account owning the site repositories; empty uses the signed-in account. */
-  owner: string
-  /** The repository name prefix. */
-  repoPrefix: string
+  /** The environment variable holding the Cloudflare API token. */
+  cloudflareTokenEnv: string
+  /** The Cloudflare account that owns the Pages projects; empty reads `CLOUDFLARE_ACCOUNT_ID`, then the token's only account. */
+  accountId: string
+  /** The Pages project name prefix. */
+  projectPrefix: string
   /** The CNAME record TTL in seconds (deSEC's minimum for the zone applies). */
   ttl: number
   /** Whether a site without its own robots.txt keeps search engines out. */

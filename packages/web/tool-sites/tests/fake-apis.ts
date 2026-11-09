@@ -1,53 +1,81 @@
 /**
- * An in-memory deSEC zone and GitHub account behind one `fetch`, so the sites
- * service runs end to end without a network.
+ * An in-memory deSEC zone and Cloudflare Pages account behind one `fetch`, so
+ * the sites service runs end to end without a network.
  */
 import type { Fetch } from '../src/clients.ts'
 
-interface FakeRepo {
+interface FakeDeployment {
+  id: string
+  url: string
+  created_on: string
+  latest_stage: { name: string; status: string }
+  deployment_trigger: { metadata: { commit_message: string } }
+  manifest: Record<string, string>
+  extra: string[]
+}
+
+interface FakeDomain { name: string; status: string; verification_data?: { status: string; error_message?: string } }
+
+interface FakeProject {
   name: string
-  archived: boolean
-  description: string | null
-  homepage: string
-  commits: { sha: string; tree: string; files: Record<string, { content: string; encoding: string }> }[]
-  pages: { status: string | null; cname: string | null; https_enforced: boolean; https_certificate: { state: string } | null } | null
-  builds: { status: string; commit: string; error?: { message: string | null } }[]
+  subdomain: string
+  domains: Map<string, FakeDomain>
+  deployments: FakeDeployment[]
+  /** Deployments a project may hold before Cloudflare refuses to delete it. */
+  purged: boolean
 }
 
 /** The fake's knobs and records. */
 export interface FakeApis {
   fetch: Fetch
-  owner: string
-  repos: Map<string, FakeRepo>
+  accountId: string
+  projects: Map<string, FakeProject>
   rrsets: Map<string, { subname: string; type: string; ttl: number; records: string[] }>
+  assets: Map<string, { base64: string; contentType: string }>
   calls: string[]
   /** Answer the next request to a path (substring) with this status. */
   failOnce: (method: string, pathPart: string, status: number, body?: string) => void
-  /** How a new commit's build ends: built, errored, or left building. */
-  buildOutcome: 'built' | 'errored' | 'building'
-  /** The certificate a domain change produces: null (none), new, or approved. */
-  certificateAfterCname: string | null
+  /** How a new deployment ends: success, failure, or left running. */
+  deployOutcome: 'success' | 'failure' | 'running'
+  /** Whether the create call already reports the final stage, instead of a queued one. */
+  instant: boolean
+  /** The state a freshly attached domain starts in. */
+  domainStatus: string
+  /** The state a validation retry moves a domain to. */
+  domainAfterRetry: string
+  /** Extra characters Cloudflare adds to a project's pages.dev name when the plain one is taken. */
+  subdomainSuffix: string
+  /** The accounts the token sees. */
+  accounts: { id: string; name: string }[]
+  /** Refuse to delete a project until its deployments are deleted. */
+  deleteNeedsPurge: boolean
+  /** Report `success: false` under a 200 for the next request to a path. */
+  softFail: string | undefined
 }
 
 /**
  * Make the fake.
- * @param owner - the signed-in GitHub login.
+ * @param accountId - the Cloudflare account that owns the projects.
  * @returns the fake's fetch and state.
  */
-export function fakeApis(owner = 'octo'): FakeApis {
+export function fakeApis(accountId = 'acct'): FakeApis {
   let counter = 0
-  const sha = (): string => `sha${String(++counter)}`
-  const blobs = new Map<string, { content: string; encoding: string }>()
-  const trees = new Map<string, Record<string, { content: string; encoding: string }>>()
   const failures: { method: string; part: string; status: number; body: string }[] = []
   const state: FakeApis = {
-    owner,
-    repos: new Map(),
+    accountId,
+    projects: new Map(),
     rrsets: new Map(),
+    assets: new Map(),
     calls: [],
-    buildOutcome: 'built',
-    certificateAfterCname: 'approved',
-    failOnce: (method, part, status, body = '{"message":"nope"}') => { failures.push({ method, part, status, body }) },
+    deployOutcome: 'success',
+    instant: false,
+    domainStatus: 'pending',
+    domainAfterRetry: 'active',
+    subdomainSuffix: '',
+    accounts: [{ id: accountId, name: 'Account' }],
+    deleteNeedsPurge: false,
+    softFail: undefined,
+    failOnce: (method, part, status, body = '{"success":false,"errors":[{"message":"nope"}]}') => { failures.push({ method, part, status, body }) },
     fetch: async (url, init) => {
       const method = init?.method ?? 'GET'
       const { pathname, searchParams } = new URL(url)
@@ -59,95 +87,125 @@ export function fakeApis(owner = 'octo'): FakeApis {
       }
       const raw = typeof init?.body === 'string' ? init.body : undefined
       const body = (raw === undefined ? undefined : JSON.parse(raw)) as Record<string, unknown> & unknown[]
-      const json = (value: unknown, status = 200): Response => new Response(value === undefined ? null : JSON.stringify(value), { status })
+      const json = (value: unknown, status = 200): Response =>
+        new Response(JSON.stringify({ success: true, errors: [], result: value }), { status })
+      const plain = (value: unknown, status = 200): Response => new Response(JSON.stringify(value), { status })
       const none = (): Response => new Response(null, { status: 204 })
-      const missing = (): Response => new Response('{"message":"Not Found"}', { status: 404 })
+      const missing = (): Response => new Response('{"success":false,"errors":[{"message":"Not Found"}]}', { status: 404 })
       if (url.startsWith('https://desec.io/')) {
         const rr = /\/rrsets\/(?:([^/]+)\/([A-Z]+)\/)?$/u.exec(pathname)!
         if (rr[1] === undefined) {
-          if (method === 'GET') return json([...state.rrsets.values()])
+          if (method === 'GET') return plain([...state.rrsets.values()])
           const sets = body as unknown[] as { subname: string; type: string; ttl: number; records: string[] }[]
           for (const item of sets) state.rrsets.set(`${item.subname}/${item.type}`, item)
-          return json(body)
+          return plain(body)
         }
         const key = `${rr[1]}/${rr[2]!}`
         if (method === 'DELETE') { state.rrsets.delete(key); return none() }
-        return state.rrsets.has(key) ? json(state.rrsets.get(key)) : missing()
+        return state.rrsets.has(key) ? plain(state.rrsets.get(key)) : missing()
       }
-      if (pathname === '/user') return json({ login: owner })
-      if (pathname === '/user/repos' && method === 'GET') {
-        const page = Number(searchParams.get('page'))
-        const all = [...state.repos.values()].map(repo => view(repo))
-        return json(all.slice((page - 1) * 100, page * 100))
+      if (state.softFail !== undefined && pathname.includes(state.softFail)) {
+        state.softFail = undefined
+        return plain({ success: false, errors: [{ message: 'soft failure' }, {}] })
       }
-      if (pathname === '/user/repos') {
-        const repo: FakeRepo = {
-          name: String(body.name), archived: false, description: String(body.description), homepage: String(body.homepage),
-          commits: [{ sha: sha(), tree: 'init', files: { 'README.md': { content: 'init', encoding: 'utf-8' } } }], pages: null, builds: [],
+      if (pathname === '/client/v4/accounts') return json(state.accounts)
+      if (pathname === '/client/v4/pages/assets/check-missing') {
+        return json((body as unknown as { hashes: string[] }).hashes.filter(hash => !state.assets.has(hash)))
+      }
+      if (pathname === '/client/v4/pages/assets/upload') {
+        for (const item of body as unknown as { key: string; value: string; metadata: { contentType: string } }[]) {
+          state.assets.set(item.key, { base64: item.value, contentType: item.metadata.contentType })
         }
-        state.repos.set(repo.name, repo)
-        return json(view(repo), 201)
+        return json({ successful_key_count: body.length })
       }
-      const match = /^\/repos\/[^/]+\/([^/]+)(\/.*)?$/u.exec(pathname)!
-      const repo = state.repos.get(match[1]!)
-      const rest = match[2] ?? ''
-      if (repo === undefined) return missing()
-      if (rest === '' && method === 'GET') return json(view(repo))
-      if (rest === '' && method === 'PATCH') {
-        if (repo.archived && body.archived !== false) return new Response('{"message":"archived"}', { status: 403 })
-        Object.assign(repo, body)
-        return json(view(repo))
-      }
-      if (rest === '/git/ref/heads/main') return json({ object: { sha: repo.commits.at(-1)!.sha } })
-      if (rest === '/git/blobs') {
-        const id = sha()
-        const blob: { content: string; encoding: string } = body as never
-        blobs.set(id, blob)
-        return json({ sha: id }, 201)
-      }
-      if (rest === '/git/trees') {
-        const id = sha()
-        trees.set(id, Object.fromEntries((body.tree as { path: string; sha: string }[]).map(item => [item.path, blobs.get(item.sha)!])))
-        return json({ sha: id }, 201)
-      }
-      if (rest === '/git/commits') {
-        const id = sha()
-        repo.commits.push({ sha: id, tree: String(body.tree), files: trees.get(String(body.tree))! })
-        return json({ sha: id }, 201)
-      }
-      if (rest === '/git/refs/heads/main') {
-        const commit = repo.commits.at(-1)!
-        if (state.buildOutcome !== 'building' && repo.pages !== null) {
-          repo.builds.push({ status: state.buildOutcome, commit: commit.sha, ...state.buildOutcome === 'errored' ? { error: { message: 'bad liquid' } } : {} })
-        } else repo.builds.push({ status: 'building', commit: commit.sha })
-        return json({ object: { sha: commit.sha } })
-      }
-      if (rest === '/pages') {
-        if (method === 'GET') return repo.pages === null ? missing() : json(repo.pages)
+      if (pathname === '/client/v4/pages/assets/upsert-hashes') return json({})
+      const match = /^\/client\/v4\/accounts\/([^/]+)\/pages\/projects(?:\/([^/]+))?(\/.*)?$/u.exec(pathname)
+      if (match === null || match[1] !== accountId) return missing()
+      const rest = match[3] ?? ''
+      if (match[2] === undefined) {
         if (method === 'POST') {
-          repo.pages = { status: 'building', cname: null, https_enforced: false, https_certificate: null }
-          const last = repo.builds.at(-1)
-          if (last !== undefined && state.buildOutcome !== 'building') last.status = state.buildOutcome
-          if (last !== undefined && state.buildOutcome === 'errored') last.error = { message: 'bad liquid' }
-          return json(repo.pages, 201)
+          const name = String(body.name)
+          const project: FakeProject = { name, subdomain: `${name}${state.subdomainSuffix}.pages.dev`, domains: new Map(), deployments: [], purged: false }
+          state.projects.set(name, project)
+          return json(view(project), 201)
         }
-        if (method === 'DELETE') { if (repo.pages === null) return missing(); repo.pages = null; return none() }
-        if (repo.pages === null) return missing()
-        if ('cname' in body) {
-          repo.pages.cname = body.cname as string | null
-          const cert = state.certificateAfterCname
-          if (body.cname !== null) repo.pages.https_certificate = cert === null ? null : { state: cert }
-        }
-        if ('https_enforced' in body) repo.pages.https_enforced = Boolean(body.https_enforced)
-        return none()
+        const page = Number(searchParams.get('page'))
+        const per = Number(searchParams.get('per_page'))
+        const all = [...state.projects.values()].map(project => view(project))
+        return new Response(JSON.stringify({
+          success: true,
+          result: all.slice((page - 1) * per, page * per),
+          result_info: { total_pages: Math.max(1, Math.ceil(all.length / per)) },
+        }))
       }
-      if (rest === '/pages/builds/latest') return repo.builds.length === 0 ? missing() : json(repo.builds.at(-1))
+      const project = state.projects.get(match[2])
+      if (project === undefined) return missing()
+      if (rest === '') {
+        if (method === 'DELETE') {
+          if (state.deleteNeedsPurge && !project.purged) return new Response('{"success":false,"errors":[{"message":"too many deployments"}]}', { status: 400 })
+          state.projects.delete(project.name)
+          return json(null)
+        }
+        return json(view(project))
+      }
+      if (rest === '/upload-token') return json({ jwt: 'jwt' })
+      if (rest === '/deployments' && method === 'GET') return json(project.deployments.map(item => ({ id: item.id })))
+      if (rest === '/deployments') {
+        const form = init!.body as FormData
+        const manifest = JSON.parse(form.get('manifest') as string) as Record<string, string>
+        const absent = Object.values(manifest).filter(hash => !state.assets.has(hash))
+        if (absent.length > 0) return new Response(`{"success":false,"errors":[{"message":"missing ${absent.join(',')}"}]}`, { status: 400 })
+        const id = `dep${String(++counter)}`
+        const outcome = state.deployOutcome
+        const deployment: FakeDeployment = {
+          id, url: `https://${id}.${project.subdomain}`, created_on: '2026-11-04T00:00:00Z',
+          latest_stage: stageOf(outcome, state.instant),
+          deployment_trigger: { metadata: { commit_message: form.get('commit_message') as string } },
+          manifest, extra: [...form.keys()].filter(key => key !== 'manifest' && key !== 'branch' && key !== 'commit_message'),
+        }
+        project.deployments.unshift(deployment)
+        return json(deployment, 201)
+      }
+      const dep = /^\/deployments\/([^/]+)$/u.exec(rest)
+      if (dep !== null) {
+        const found = project.deployments.find(item => item.id === dep[1])
+        if (found === undefined) return missing()
+        if (method === 'DELETE') {
+          project.deployments = project.deployments.filter(item => item !== found)
+          project.purged = true
+          return json(null)
+        }
+        found.latest_stage = stageOf(state.deployOutcome, true)
+        return json(found)
+      }
+      if (rest === '/domains') {
+        const name = String(body.name)
+        const domain: FakeDomain = { name, status: state.domainStatus }
+        project.domains.set(name, domain)
+        return json(domain, 201)
+      }
+      const dom = /^\/domains\/([^/]+)$/u.exec(rest)
+      if (dom !== null) {
+        const domain = project.domains.get(dom[1]!)
+        if (domain === undefined) return missing()
+        if (method === 'DELETE') { project.domains.delete(domain.name); return json(null) }
+        if (method === 'PATCH') domain.status = state.domainAfterRetry
+        return json(domain)
+      }
       return missing()
     },
   }
-  const view = (repo: FakeRepo) => ({
-    name: repo.name, archived: repo.archived, html_url: `https://github.com/${owner}/${repo.name}`,
-    description: repo.description, pushed_at: '2026-10-10T00:00:00Z', default_branch: 'main',
+  const stageOf = (outcome: FakeApis['deployOutcome'], final: boolean): { name: string; status: string } => {
+    if (!final) return { name: 'queued', status: 'idle' }
+    if (outcome === 'success') return { name: 'deploy', status: 'success' }
+    return outcome === 'failure' ? { name: 'deploy', status: 'failure' } : { name: 'build', status: 'active' }
+  }
+  const view = (project: FakeProject) => ({
+    name: project.name, subdomain: project.subdomain, domains: [...project.domains.keys()],
+    latest_deployment: project.deployments[0] === undefined
+      ? null
+      : { id: project.deployments[0].id, created_on: project.deployments[0].created_on, latest_stage: project.deployments[0].latest_stage,
+        deployment_trigger: project.deployments[0].deployment_trigger },
   })
   return state
 }

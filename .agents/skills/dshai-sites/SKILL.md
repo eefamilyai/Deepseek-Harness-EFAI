@@ -1,6 +1,6 @@
 ---
 name: dshai-sites
-description: Use when the user asks for an illustration, animation, slide deck or presentation, interactive explainer, simulation, chart, dashboard, diagram, visual report, landing page, prototype, mockup, or small game — or whenever an answer would be clearer seen than read. Builds it as a web page and publishes it at https://<name>.dshai.reggilion.com with the `site` tool (kernel helpers site_publish, site_starter, site_status).
+description: Use when the user asks for an illustration, animation, slide deck or presentation, interactive explainer, simulation, chart, dashboard, diagram, visual report, landing page, prototype, mockup, or small game — or whenever an answer would be clearer seen than read. Builds it as a web page and publishes it at https://<name>.dshai.reggilion.com (Cloudflare Pages) with the `site` tool (kernel helpers site_publish, site_starter, site_status).
 ---
 
 # Publishing web pages at `<name>.dshai.reggilion.com`
@@ -56,14 +56,15 @@ HTML string. `site_status(name)`, `site_list()`, `site_remove(name)`, and
 
 ## Timing (tell the user)
 
-- **Updating an existing site**: live within about a minute.
-- **A new name**: HTTP works within about 2 minutes, while GitHub issues the
-  HTTPS certificate (usually 5–30 minutes). Give the user the URL the tool
-  returns (it is `http://` until HTTPS serves), and offer `site_status` or
-  `site_wait_https` later.
+- **Updating an existing site**: live within seconds.
+- **A new name**: Cloudflare validates the DNS name and issues the HTTPS
+  certificate, usually within a few minutes. Give the user the URL the tool
+  returns (it is `http://` until HTTPS serves; the project's own
+  `https://<project>.pages.dev` address works at once), and offer `site_status`
+  or `site_wait_https` later. If it stays pending, `site` with `action: "secure"`
+  asks Cloudflare to validate again.
 - If the user's own PC says the name does not exist, its DNS cache is stale
   for a few minutes; another network or `ipconfig /flushdns` fixes it.
-
 ## Quality bar
 
 - **One self-contained folder**: relative links only (`style.css`, not
@@ -82,8 +83,8 @@ HTML string. `site_status(name)`, `site_list()`, `site_remove(name)`, and
 ## Never
 
 - Publish secrets, tokens, personal data, or private documents: every site is
-  a **public** GitHub repository (`eefamilyai/dshai-<name>`) as well as a public
-  page. Search engines are kept out (`robots.txt`), but anyone with the link can see it.
-- Use a site to run server code: it is static hosting only.
-- Remove a site the user did not ask to remove. `site_remove` archives the
-  repository; publishing the name again brings it back.
+  a **public** page on Cloudflare Pages. Search engines are kept out (`robots.txt`), but anyone with the link can see it.
+- Use a site to run server code: it is static hosting only (`_worker.js` is refused).
+- Remove a site the user did not ask to remove. `site_remove` deletes the
+  Pages project and its files; the name can be published again, but the old
+  content is gone.

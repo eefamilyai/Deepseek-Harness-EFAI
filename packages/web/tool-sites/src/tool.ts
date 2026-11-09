@@ -51,11 +51,11 @@ export function siteTool(deps: SiteToolDeps): ToolDefinition {
       + ' Use it whenever a result is better seen than read: illustrations and animations (SVG, canvas, CSS), slide decks,'
       + ' interactive explainers and simulations, charts and dashboards, diagrams, reports, prototypes and mockups, small games.'
       + ' Actions: publish (create or replace a whole site: give `files` inline, or `dir`, an absolute local folder; index.html is'
-      + ' required; relative links only; libraries from a CDN are fine), list (every site), status (DNS, Pages build, HTTPS'
-      + ' certificate, and whether the address answers), remove (take a site down; its repository is archived, not deleted).'
-      + ' Each site is a public GitHub repository served by GitHub Pages, so never publish secrets or private data.'
-      + ' Publishing waits for the build; a NEW name can take a few minutes to resolve and up to ~30 minutes to get HTTPS'
-      + ' (http works meanwhile). Republishing to an existing name updates it within a minute. Give the user the returned URL.',
+      + ' required; relative links only; libraries from a CDN are fine), list (every site), status (DNS, custom domain, deployment,'
+      + ' and whether the address answers), secure (ask Cloudflare to validate a pending domain again), remove (take a site down and delete its project).'
+      + ' Each site is a public page served by Cloudflare Pages, so never publish secrets or private data.'
+      + ' Publishing waits for the deployment; a NEW name takes a few minutes for DNS and the HTTPS certificate (the returned URL says which'
+      + ' works). Republishing to an existing name updates it within seconds. Give the user the returned URL.',
     parameters: {
       action: { type: 'string', enum: [...SITE_ACTIONS], required: true, description: 'publish, list, status, secure, or remove.' },
       name: {
@@ -77,7 +77,7 @@ export function siteTool(deps: SiteToolDeps): ToolDefinition {
       },
       dir: { type: 'string', description: 'publish: an absolute local folder to publish instead of files (.git and node_modules are skipped).' },
       title: { type: 'string', description: 'publish: a one-line title for the site list.' },
-      wait_seconds: { type: 'integer', description: 'publish: seconds to wait for the Pages build (default 90; 0 returns at once).' },
+      wait_seconds: { type: 'integer', description: 'publish: seconds to wait for the deployment (default 90; 0 returns at once).' },
     },
     output: {
       schema: { type: 'object', additionalProperties: false, properties: { text: { type: 'string', required: true }, url: { type: 'string' } } },
@@ -99,25 +99,21 @@ export function siteTool(deps: SiteToolDeps): ToolDefinition {
       }
       if (args.action === 'status') {
         const s = await sites.status(need())
-        // The Pages API reports the certificate as issued well before GitHub's
-        // edge serves it, and until it does every browser rejects the name with
-        // a certificate error. Reporting the API state alone told the operator
-        // the site was ready while it was unusable, so readiness is stated from
-        // what an actual request answered.
+        // The domain turns active before or after the edge serves it depending on timing, and until a certificate
+        // is served every browser rejects the name, so readiness is stated from what an actual request answered.
         const serving = /^[23]/u.test(s.reachable.https)
         return {
           url: s.url,
           text: [
             `${s.name}: ${s.url}`,
-            `- repository: ${s.repo ?? 'none'}${s.archived ? ' (archived: taken down)' : ''}`,
+            `- project: ${s.project ?? 'none'}`,
             `- DNS: ${s.dns ?? 'no record'}`,
-            `- Pages: ${s.pages ?? 'off'}; latest build ${s.build ?? 'none'}${s.buildError === null ? '' : ` (${s.buildError})`}`,
-            `- HTTPS certificate: ${s.certificate ?? 'none'}${s.httpsEnforced ? ', enforced' : ''}`
+            `- custom domain: ${s.domain ?? 'not attached'}${s.domainError === null ? '' : ` (${s.domainError})`}`
               + ` — ${serving
                 ? 'served: browsers load the https address'
-                : 'NOT served by the edge yet, so browsers reject the name with a certificate error;'
-                  + ' GitHub issues the certificate first and propagates it minutes to hours later.'
-                  + ' The http address works in the meantime.'}`,
+                : 'NOT served over https yet; Cloudflare validates the CNAME and issues the certificate, usually within minutes.'
+                  + ' Run secure to ask it to validate again.'}`,
+            `- latest deployment: ${s.build ?? 'none'}${s.buildError === null ? '' : ` (${s.buildError})`}`,
             `- answers: http ${s.reachable.http}; https ${s.reachable.https}`,
           ].join('\n'),
         }
@@ -129,9 +125,9 @@ export function siteTool(deps: SiteToolDeps): ToolDefinition {
         return {
           text: [
             `HTTPS repair across ${String(rows.length)} site(s): ${String(rows.length - unserved)} serving, ${String(unserved)} still waiting`
-              + (unserved === 0 ? '' : ' (a certificate GitHub has to issue and propagate; the http address works meanwhile)'),
-            ...rows.map(row => `- ${row.name}: ${row.host} — certificate ${row.certificate ?? 'none'}`
-              + `${row.enforced ? ', enforced' : ''}; ${row.serving ? 'serves https now' : 'NOT serving a certificate for this host yet'}`),
+              + (unserved === 0 ? '' : ' (Cloudflare has to validate the domain and issue the certificate)'),
+            ...rows.map(row => `- ${row.name}: ${row.host} — domain ${row.domain ?? 'not attached'}`
+              + `${row.error === null ? '' : ` (${row.error})`}; ${row.serving ? 'serves https now' : 'NOT serving https for this host yet'}`),
           ].join('\n'),
         }
       }
@@ -155,8 +151,8 @@ export function siteTool(deps: SiteToolDeps): ToolDefinition {
       return {
         url: result.url,
         text: [
-          `${result.created ? 'Created' : 'Updated'} ${result.url} (${String(result.files)} files, ${String(result.bytes)} bytes; build ${result.build}).`,
-          `Source: ${result.repo}`,
+          `${result.created ? 'Created' : 'Updated'} ${result.url} (${String(result.files)} files, ${String(result.bytes)} bytes; deployment ${result.build}).`,
+          `Project: ${result.project}`,
           ...result.notes,
         ].join('\n'),
       }

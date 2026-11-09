@@ -84,7 +84,7 @@
 
     # The `site` tool: publish pages the agent builds (illustrations, slide
     # decks, explainers, charts) at https://<name>.dshai.reggilion.com through
-    # GitHub Pages and deSEC DNS. Reads DESEC_TOKEN and the GitHub CLI login.
+    # Cloudflare Pages, with deSEC DNS. Reads DESEC_TOKEN and CLOUDFLARE_PAGES_TOKEN.
     - id: tool-sites
       name: '@deepseek-ai/dsh-tool-sites'
 

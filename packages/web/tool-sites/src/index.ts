@@ -3,11 +3,13 @@
  * pages the agent builds at `https://<name>.<zone>` so the user sees them in a
  * browser: illustrations, slide decks, interactive explainers, charts, reports.
  *
- * Each site is a public GitHub repository served by GitHub Pages; a deSEC CNAME
- * record points the name at it. The deSEC token comes from the `DESEC_TOKEN`
- * environment variable (on Windows also the user's stored environment, so a
- * variable set after the Host started works), and the GitHub token from
- * `GITHUB_TOKEN`, `GH_TOKEN`, or the signed-in GitHub CLI.
+ * Each site is a Cloudflare Pages project; a deSEC CNAME record points the name
+ * at it and Cloudflare validates the name and issues its certificate. The deSEC
+ * token comes from the `DESEC_TOKEN` environment variable and the Cloudflare
+ * token (Account > Cloudflare Pages > Edit) from `CLOUDFLARE_PAGES_TOKEN`; on
+ * Windows the user's stored environment is read too, so a variable set after
+ * the Host started works. The account id comes from the `accountId` setting,
+ * `CLOUDFLARE_ACCOUNT_ID`, or the token's only account.
  *
  * ```yaml
  * - id: tool-sites
@@ -22,16 +24,16 @@
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-tools'
-import { Desec, GitHub, type Fetch } from './clients.ts'
-import { githubToken, probe, readSiteFolder, run, secret } from './local.ts'
+import { Cloudflare, Desec, type Fetch } from './clients.ts'
+import { probe, readSiteFolder, run, secret } from './local.ts'
 import { Sites } from './sites.ts'
 import { siteTool } from './tool.ts'
 
-export { ApiError, authoritativeCname, Desec, GitHub } from './clients.ts'
-export type { CommitFile, Fetch, Pages, PagesBuild, Repo, RRset } from './clients.ts'
+export { ApiError, assetHash, authoritativeCname, Cloudflare, contentType, Desec, PAGES_SPECIAL } from './clients.ts'
+export type { DeployFile, Fetch, PagesDeployment, PagesDomain, PagesProject, RRset } from './clients.ts'
 export { checkName, checkPath, LIMITS, SITE_NAME, SiteError, siteFiles, Sites } from './sites.ts'
 export type { PublishRequest, PublishResult, SiteEntry, SiteFileContent, SiteSettings, SiteStatus } from './sites.ts'
-export { githubToken, probe, readSiteFolder, secret } from './local.ts'
+export { probe, readSiteFolder, secret } from './local.ts'
 export { filesFrom, SITE_ACTIONS, siteTool } from './tool.ts'
 
 /** Cordis plugin name used by loader diagnostics. */
@@ -46,10 +48,12 @@ export interface Config {
   zone: string
   /** The environment variable holding the deSEC token. */
   tokenEnv: string
-  /** The GitHub account owning the site repositories; empty uses the signed-in account. */
-  owner: string
-  /** The repository name prefix. */
-  repoPrefix: string
+  /** The environment variable holding the Cloudflare API token. */
+  cloudflareTokenEnv: string
+  /** The Cloudflare account that owns the Pages projects; empty reads `CLOUDFLARE_ACCOUNT_ID`, then the token's only account. */
+  accountId: string
+  /** The Pages project name prefix. */
+  projectPrefix: string
   /** The CNAME record TTL in seconds (deSEC's minimum for the zone applies). */
   ttl: number
   /** Whether a site without its own robots.txt keeps search engines out. */
@@ -59,8 +63,11 @@ export interface Config {
 export const Config: z<Config> = z.object({
   zone: z.string().default('dshai.reggilion.com').description('The deSEC zone sites are published in: each site is <name>.<zone>.'),
   tokenEnv: z.string().default('DESEC_TOKEN').description('The environment variable holding the deSEC API token for the zone.'),
-  owner: z.string().default('').description('The GitHub account that owns the site repositories. Empty uses the account the GitHub token signs in as.'),
-  repoPrefix: z.string().default('dshai-').description('The prefix of every site repository name.'),
+  cloudflareTokenEnv: z.string().default('CLOUDFLARE_PAGES_TOKEN')
+    .description('The environment variable holding a Cloudflare API token with Account > Cloudflare Pages > Edit.'),
+  accountId: z.string().default('')
+    .description('The Cloudflare account id that owns the Pages projects. Empty reads CLOUDFLARE_ACCOUNT_ID, then uses the token\'s only account.'),
+  projectPrefix: z.string().default('dshai-').description('The prefix of every site\'s Pages project name.'),
   ttl: z.natural().min(60).default(900).description('The TTL of each site\'s CNAME record, in seconds.'),
   noindex: z.boolean().default(true).description('Give a site without its own robots.txt one that keeps search engines out.'),
 })
@@ -84,12 +91,23 @@ export async function createSites(config: Config, environment: Environment): Pro
   if (desecToken === undefined) {
     throw new Error(`the deSEC token is not set: put it in the ${config.tokenEnv} environment variable`)
   }
-  const ghToken = await githubToken(environment.env, environment.run)
-  if (ghToken === undefined) throw new Error('no GitHub token: set GITHUB_TOKEN, or sign in with `gh auth login`')
+  const cloudflareToken = await secret(config.cloudflareTokenEnv, environment.env, environment.run, environment.platform)
+  if (cloudflareToken === undefined) {
+    throw new Error(`the Cloudflare token is not set: put an API token with Account > Cloudflare Pages > Edit in the ${config.cloudflareTokenEnv} environment variable`)
+  }
+  let accountId = config.accountId === '' ? await secret('CLOUDFLARE_ACCOUNT_ID', environment.env, environment.run, environment.platform) : config.accountId
+  if (accountId === undefined) {
+    const [only, ...others] = await new Cloudflare(environment.fetch, cloudflareToken, '').accounts()
+    if (only === undefined || others.length > 0) {
+      const visible = String(others.length + (only === undefined ? 0 : 1))
+      throw new Error(`the Cloudflare account is ambiguous (${visible} visible to the token): set the accountId setting or CLOUDFLARE_ACCOUNT_ID`)
+    }
+    accountId = only.id
+  }
   return new Sites(
-    { zone: config.zone, owner: config.owner, repoPrefix: config.repoPrefix, ttl: config.ttl, noindex: config.noindex },
+    { zone: config.zone, projectPrefix: config.projectPrefix, ttl: config.ttl, noindex: config.noindex },
     new Desec(environment.fetch, desecToken, config.zone),
-    new GitHub(environment.fetch, ghToken),
+    new Cloudflare(environment.fetch, cloudflareToken, accountId),
     probe,
     async (ms) => { await new Promise((resolve) => { setTimeout(resolve, ms) }) },
   )

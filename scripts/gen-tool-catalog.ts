@@ -747,12 +747,12 @@ const TOOL_PACKAGES: ToolPackage[] = [
     requires: ['ctx.tools'],
     writes: ['tool/call', 'tool/result'],
     async mount(ctx) {
-      // Schema harvest never calls deSEC or GitHub: the tool's schema is
+      // Schema harvest never calls deSEC or Cloudflare: the tool's schema is
       // declared statically, and publishing only happens on an execution.
       await ctx.plugin(ToolSites)
     },
     note:
-      'site publishes static pages the agent builds at <name>.<zone> through a public GitHub Pages repository and a deSEC CNAME record. The schema is independent of the credentials, so harvesting mounts it without reading DESEC_TOKEN or the GitHub CLI login.',
+      'site publishes static pages the agent builds at <name>.<zone> through a Cloudflare Pages project and a deSEC CNAME record. The schema is independent of the credentials, so harvesting mounts it without reading DESEC_TOKEN or CLOUDFLARE_PAGES_TOKEN.',
   },
   {
     pkg: '@deepseek-ai/dsh-tool-kernel',

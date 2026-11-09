@@ -1,7 +1,7 @@
 """Kernel helpers for publishing web pages at https://<name>.dshai.reggilion.com.
 
 They drive the harness `site` tool (package `@deepseek-ai/dsh-tool-sites`), which
-owns the credentials and the GitHub Pages and deSEC work, and add what Python is
+owns the credentials and the Cloudflare Pages and deSEC work, and add what Python is
 good at: building a site from a dict, from one HTML string, or from a folder the
 cell just wrote; and scaffolding a starter site to edit.
 
@@ -82,7 +82,7 @@ def site_publish(name, source, title=None, wait_seconds=90):
     a single HTML string (published as index.html), or a local folder path.
     Republishing a name replaces the whole site. A new name needs a few minutes
     for DNS and HTTPS; the returned url is http until the certificate serves.
-    Sites are PUBLIC GitHub repositories: never publish secrets or private data.
+    Sites are PUBLIC pages: never publish secrets or private data.
     """
     arguments = {"action": "publish", "name": name, "files": _files_of(source), "wait_seconds": int(wait_seconds)}
     if title:
@@ -93,7 +93,7 @@ def site_publish(name, source, title=None, wait_seconds=90):
 
 
 def site_status(name):
-    """DNS, Pages build, HTTPS certificate, and whether http/https answer, for one site. Retries a missing certificate."""
+    """DNS, custom domain, deployment, and whether http/https answer, for one site. Asks Cloudflare to validate a pending domain again."""
     result = _site({"action": "status", "name": name}, timeout=120.0)
     print(result.get("text", ""))
     return result
@@ -107,14 +107,14 @@ def site_list():
 
 
 def site_remove(name):
-    """Take a site down: delete its DNS name, turn Pages off, archive its repository (publishing again restores it)."""
+    """Take a site down: delete its DNS name, detach the domain, delete its Pages project (publishing again recreates it)."""
     result = _site({"action": "remove", "name": name}, timeout=120.0)
     print(result.get("text", ""))
     return result
 
 
 def site_wait_https(name, timeout=1800, every=60):
-    """Poll `site_status` until the site answers over https (a new name: usually 5-30 minutes). Returns True when it does."""
+    """Poll `site_status` until the site answers over https (a new name: usually a few minutes). Returns True when it does."""
     deadline = time.time() + timeout
     while True:
         text = _site({"action": "status", "name": name}, timeout=120.0).get("text", "")

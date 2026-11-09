@@ -166,7 +166,7 @@ A generator owns these. On an upstream update take upstream's side wholesale, th
 
 ## Fork-owned, no patch needed
 
-These 928 paths do not exist upstream, so no patch covers them and none can conflict.
+These 933 paths do not exist upstream, so no patch covers them and none can conflict.
 
 - `.agents/notes/implemented/architecture/2026-09-11-kernel-tools-seam-explicit-agent.i18n.yaml`
 - `.agents/notes/implemented/architecture/2026-09-11-kernel-tools-seam-explicit-agent.md`
@@ -227,6 +227,7 @@ These 928 paths do not exist upstream, so no patch covers them and none can conf
 - `.recon/deepseek-peak-hour-warning-and-table-parser-fixes.md`
 - `.recon/desktop-asar-shadows-fork-packages.md`
 - `.recon/desktop-asar-swap.json`
+- `.recon/desktop-auto-update.md`
 - `.recon/dock-corner-after.png`
 - `.recon/dock-corner-before.png`
 - `.recon/ds-direct-auth-verdict.md`
@@ -314,6 +315,7 @@ These 928 paths do not exist upstream, so no patch covers them and none can conf
 - `.recon/transparent-window-probe.mjs`
 - `.recon/ts-spec-hooks.mjs`
 - `.recon/upstream-update-0.2.2-alpha.2.md`
+- `.recon/upstream-update-0.2.2-rc.1.md`
 - `.recon/validate-asar.mjs`
 - `.recon/vitest-shim.mjs`
 - `.recon/vitest.salvage.mjs`
@@ -409,6 +411,9 @@ These 928 paths do not exist upstream, so no patch covers them and none can conf
 - `SESSION-tool-output-file-delivery.md`
 - `apps/desktop-host/src/fork-bundles.ts`
 - `apps/desktop-host/tests/fork-bundles.spec.ts`
+- `apps/desktop/scripts/fork-update-feed.d.mts`
+- `apps/desktop/scripts/fork-update-feed.mjs`
+- `apps/desktop/tests/fork-update-feed.spec.ts`
 - `compaction.md`
 - `desktop/app-asar-files.json`
 - `desktop/harness-desktop/README.md`

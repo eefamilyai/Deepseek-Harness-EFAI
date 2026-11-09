@@ -78,3 +78,20 @@ try), then used `site_list()`/`site_status()` from the kernel. Live demos: light
 (screenshots `.recon/evidence/site-*.png`). probe/hello removed (repos archived).
 
 Needs a Desktop restart for the new row + kernel helpers in the operator's own app.
+
+## Update 2026-11-04: hosting moved from GitHub Pages to Cloudflare Pages (code done, live switch pending the token)
+
+- Operator asked for the tool to publish to Cloudflare instead of GitHub. DNS stays at deSEC deliberately (operator's
+  security isolation: the deSEC token reaches only `dshai.reggilion.com`); Cloudflare needs only a Pages token.
+- Per site: Pages project `dshai-<name>`; custom domain `<name>.dshai.reggilion.com` attached through the API; deSEC
+  CNAME `<name>` -> `<project>.pages.dev.`; Direct Upload (check-missing / upload / upsert-hashes with BLAKE3 keys,
+  then a deployment with a manifest). Title lives in the deployment commit message. `remove` deletes DNS, domain,
+  project. GitHub client, `owner`, `repoPrefix`, and `gh` token lookup are gone; `@noble/hashes` added for BLAKE3.
+- Config: `cloudflareTokenEnv` (default `CLOUDFLARE_PAGES_TOKEN`), `accountId` (or user env `CLOUDFLARE_ACCOUNT_ID`,
+  set to `58b5325b7275b18c2c5d607dbdee7cb9`), `projectPrefix`. Tests: 45, 100% coverage, oxlint clean.
+- The existing `Cloudflare-API-Token` (tunnel/DNS) is 403 on Pages (checked again): a new token with Account >
+  Cloudflare Pages > Edit is required. NOT yet verified live: custom-domain validation on an external-DNS (deSEC)
+  three-label host, and the blake3 asset keys against the real upload endpoint.
+- Migration to do after the live check: 13 sites + neuroblocks-studio currently are repos `eefamilyai/dshai-<name>` on
+  GitHub Pages; republish each from its repo main tree, then archive the repos.
+- Needs a Desktop rebuild/restart to take effect (the installed app bundles the old tool).
