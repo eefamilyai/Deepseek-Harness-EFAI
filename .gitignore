@@ -1,0 +1,8 @@
+.stock/
+.upstream/
+dist/
+node_modules/
+lib/
+*.log
+python/kiln/runtime/.venv/
+__pycache__/

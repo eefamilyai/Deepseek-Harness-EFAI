@@ -1,0 +1,36 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/types"
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../ai-accounts/tsconfig.host.json"
+    },
+    {
+      "path": "../../../vendor/cosmokit"
+    },
+    {
+      "path": "../../../vendor/cordis"
+    },
+    {
+      "path": "../../../vendor/schemastery"
+    },
+    {
+      "path": "../llm"
+    },
+    {
+      "path": "../llm-text-toolcalls"
+    },
+    {
+      "path": "../../attachment/attachment"
+    },
+    {
+      "path": "../../settings/settings"
+    }
+  ]
+}

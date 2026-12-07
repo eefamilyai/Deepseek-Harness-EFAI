@@ -1,0 +1,810 @@
+/* Interaction polish for the whole client: one motion language, real materials,
+ * and consistent feedback on every control.
+ *
+ * Upstream owns the component tree, so this sheet selects on contracts that
+ * outlive any one component: the `--ds-*` / `--dsw-*` design tokens, ARIA roles
+ * and states, the app frame's own state attributes, element selectors, and the
+ * `data-dsh-*` hooks upstream publishes for styling. It never names a CSS-module
+ * class — those are hashed per bundle (`[hash]_[local]`) and belong to bundles
+ * this plugin does not build, so such a selector would work in a source checkout
+ * and silently do nothing in an installed Desktop build.
+ *
+ * Three layers, in order:
+ *
+ *   1. Tokens. The shell's motion scale is three durations and one curve, and
+ *      the curve is the stock Material S-curve: it eases in as well as out, so a
+ *      panel that should feel flicked starts by hesitating. Retuning the tokens
+ *      moves every transition that reads them — which is the whole shell — at
+ *      once, with no selector fights.
+ *   2. The curve fallback. Most component transitions name the bare `ease`
+ *      keyword instead. Re-pointing `transition-timing-function` keeps each
+ *      component's duration and property list and replaces only the curve.
+ *   3. Surfaces. Elevation, overlay entrances, control feedback, typography.
+ */
+
+/* ----------------------------------------------------------------------------
+ * 1. Motion tokens
+ * ------------------------------------------------------------------------- */
+
+:root {
+  /* Decelerating curves: quick out of the gate, settling at the end. That shape
+     is what reads as weight rather than hesitation. */
+  --ds-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ds-ease-standard: cubic-bezier(0.32, 0.72, 0, 1);
+  /* A little overshoot, for short-lived affordances only (press, pop-in). */
+  --ds-ease-spring: cubic-bezier(0.34, 1.42, 0.64, 1);
+
+  /* The shell's shared curve. Forty-three component transitions read it, so it
+     is the single highest-leverage value in this file: the stock curve eases in
+     and out for every state change, and a panel toggle that eases in looks like
+     it lagged before it moved. */
+  --ds-ease-in-out: var(--ds-ease-standard);
+
+  /* Durations are deliberately NOT redeclared. The shell's three values are the
+     ones its own choreography is sequenced against: the sidebar's collapse fades
+     its frozen-width content over 150ms and brings the rail controls in over the
+     remaining 150ms of the 300ms track transition. Lengthening the track — an
+     earlier revision of this sheet set 380ms — leaves that sequence finishing
+     before the track settles, which reads as two separate movements. The curve is
+     the part of motion this layer owns; the clock belongs to the components. */
+
+  /* This layer's own scale. */
+  --dsh-polish-press: 0.985;
+  --dsh-polish-pop: 180ms;
+  --dsh-polish-lift: 240ms;
+}
+
+/* ----------------------------------------------------------------------------
+ * 2. One curve everywhere
+ * ------------------------------------------------------------------------- */
+
+/* Component shorthands (`transition: color 120ms ease`) win on specificity, so
+ * this needs two `:root`s to outweigh a single class, and it must stay a
+ * longhand: setting `transition` here would wipe the property lists that decide
+ * what animates at all.
+ *
+ * Loops are deliberately untouched — `animation-timing-function` is not set
+ * anywhere in this file. The shimmer, marquee, spinner and progress animations
+ * are linear on purpose and tear if they are eased. */
+:root:root *,
+:root:root *::before,
+:root:root *::after {
+  transition-timing-function: var(--ds-ease-in-out);
+}
+
+/* ----------------------------------------------------------------------------
+ * 3. Materials
+ * ------------------------------------------------------------------------- */
+
+/* Retuned at the token, not per surface: every menu, dialog, popover, toast and
+ * card that reads an elevation token improves together, in both palettes.
+ *
+ * The stock values are three alphas of pure black, which reads as haze rather
+ * than depth — flat, and muddy over tinted surfaces. These are layered pairs: a
+ * tight contact shadow for the edge that meets the page, an ambient one for the
+ * body, and a wide soft one for the topmost surfaces. Light mode uses a
+ * blue-cooled black so the shadow sits on the palette; dark mode cannot use
+ * black-on-black, so it separates by a hairline highlight instead. */
+body {
+  --dsw-shadow-lv1:
+    0 1px 2px -0.5px rgba(16, 24, 40, 0.08),
+    0 1px 3px rgba(16, 24, 40, 0.05);
+  --dsw-shadow-lv1-blur: 0 6px 16px -4px rgba(16, 24, 40, 0.10);
+  --dsw-shadow-lv2:
+    0 1px 2px -0.5px rgba(16, 24, 40, 0.07),
+    0 6px 16px -4px rgba(16, 24, 40, 0.10),
+    0 12px 28px -12px rgba(16, 24, 40, 0.10);
+  --dsw-shadow-lv3:
+    0 1px 2px -0.5px rgba(16, 24, 40, 0.06),
+    0 12px 28px -8px rgba(16, 24, 40, 0.12),
+    0 28px 60px -16px rgba(16, 24, 40, 0.16);
+  --dsw-elevation-soft: var(--dsw-elevation-stroke), var(--dsw-shadow-lv1);
+  --dsw-elevation-panel: var(--dsw-elevation-stroke), var(--dsw-shadow-lv2);
+  --dsw-elevation-prominent: var(--dsw-elevation-stroke), var(--dsw-shadow-lv3);
+}
+
+body[data-ds-dark-theme] {
+  --dsw-shadow-lv1: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(255, 255, 255, 0.05);
+  --dsw-shadow-lv1-blur: 0 8px 20px -6px rgba(0, 0, 0, 0.6), 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  --dsw-shadow-lv2:
+    0 2px 6px -2px rgba(0, 0, 0, 0.55),
+    0 10px 24px -8px rgba(0, 0, 0, 0.5),
+    0 0 0 0.5px rgba(255, 255, 255, 0.07);
+  --dsw-shadow-lv3:
+    0 4px 10px -4px rgba(0, 0, 0, 0.6),
+    0 18px 40px -12px rgba(0, 0, 0, 0.55),
+    0 36px 72px -24px rgba(0, 0, 0, 0.5),
+    0 0 0 0.5px rgba(255, 255, 255, 0.08);
+}
+
+/* The topmost surfaces get a hairline top highlight as well: a 1px inner line
+ * where the edge catches light is what separates a floating panel from a
+ * printed rectangle, and it costs nothing. Applied only to surfaces that
+ * already float above the page, never to in-flow cards. */
+[role='dialog'],
+[role='menu'],
+[role='listbox'] {
+  box-shadow: var(--dsw-elevation-prominent), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+/* ----------------------------------------------------------------------------
+ * 3b. Surface hierarchy
+ * ------------------------------------------------------------------------- */
+
+/* The frame paints one flat canvas token, so the window has no top light and no
+ * vertical axis: the header area and the transcript sit at the same depth. A soft
+ * tint that resolves into the canvas within a few hundred pixels restores one.
+ *
+ * It is painted on the conversation body rather than the frame: the body does not
+ * scroll — the transcript scroller is its child — so the tint stays where it is
+ * while content moves under it, and it fades to transparent so whichever canvas
+ * colour the palette supplies shows through.
+ *
+ * The tint reads `layer-1`, which is a step above the canvas in the light palette
+ * (`bg-layer-1` is retuned below) and a step above it in the dark palette too, so
+ * the window gains the same axis in both. The neutral scale cannot do this: its
+ * step is light in both palettes, which painted a bright band across the top of a
+ * dark window. */
+
+[data-conversation-content] {
+  background-image: linear-gradient(
+    180deg,
+    var(--dsw-alias-bg-layer-1) 0,
+    transparent 320px
+  );
+}
+
+/* Light mode gives the canvas and all three layer tokens the same white, which is
+ * why the app reads flat: a dialog, a card inside it, an input, and the page are
+ * one colour, separated only by hairlines. The layer tokens are semantically
+ * ordered (`layer-1` inset controls, `layer-2` floating panels, `layer-3` content
+ * inside a panel), so tinting the two that mean "recessed" restores the ordering
+ * without touching a single component.
+ *
+ * Scoped to the light palette: the static scale already flips under
+ * `[data-ds-dark-theme]`, where the layers are separated by value, and overriding
+ * it there would flatten the dark theme instead. */
+body:not([data-ds-dark-theme]) {
+  --dsw-alias-bg-layer-1: var(--dsw-static-neutral-bluish-50);
+  --dsw-alias-bg-layer-3: var(--dsw-static-neutral-bluish-50);
+  /* The sidebar is the one panel with its own fill token, so it can carry a
+   * clearer step than the canvas without inventing a surface. */
+  --dsw-specific-sidebar-fill: var(--dsw-static-neutral-bluish-75);
+}
+
+/* ----------------------------------------------------------------------------
+ * 3c. Corners
+ * ------------------------------------------------------------------------- */
+
+/* The dock is a full-height sheet butted against the conversation, and it is the
+ * one large surface in the shell that never got a fill of its own: it paints the
+ * same canvas token as the page, so it reads as a slab of the background cut off
+ * by a 0.5px rule rather than as a panel. It takes the panel fill the sidebar
+ * already uses — the two side panels are parallel surfaces, so they carry the
+ * same value — and with a fill of its own, its leading corners can be rounded
+ * without the rounding going unseen.
+ *
+ * Two details make the corners work. The clip is required rather than decorative:
+ * the corner is painted by the tab host inside the surface, and the surface paints
+ * nothing itself, so without clipping the host draws its own square corner
+ * straight over the rounded one. And the scope is the `push` panel only — dockkit
+ * also hosts fullscreen panes, bottom docks and floating windows, where the
+ * leading edge is a different side and the same corners would be asymmetric.
+ *
+ * The dock's drop hints are positioned inside the pane body (`inset: 0` on the
+ * body), so clipping the surface to its own rounded box does not cut them.
+ *
+ * Selectors are `> section` because that is the tab host's element, and the
+ * attribute count is what outweighs the component's own class rule for the same
+ * two properties. */
+[data-sidebar-right-panel='push'] [data-dockkit-surface] {
+  border-top-left-radius: var(--dsw-radius-lg);
+  border-bottom-left-radius: var(--dsw-radius-lg);
+  overflow: clip;
+}
+
+[data-sidebar-right-panel='push'] [data-dockkit-host='dock'][data-dockkit-column] > section {
+  background: var(--dsw-specific-sidebar-fill);
+}
+
+/* The leading edge keeps a separator, one step lighter than the component's own:
+ * against two fills this close, the original rule is the hardest line on screen.
+ * The repeated panel attribute is what outweighs the component's rule, which
+ * carries a class on both the cell and its child. */
+[data-sidebar-right-panel='push'][data-sidebar-right-panel] [data-dockkit-host='dock'][data-dockkit-column='0'] > section {
+  border-left-color: var(--dsw-alias-border-l2);
+}
+
+/* ----------------------------------------------------------------------------
+ * 3d. Provider groups in the model dropdown
+ * ------------------------------------------------------------------------- */
+
+/* The dropdown lists every route of every provider as one flat column, which for a
+ * deployment with an eleven-account pool is a wall: the account the operator wants
+ * sits below providers they never pick.
+ *
+ * Rows contract per provider instead. `MenuGroup` publishes `data-menu-group` on the
+ * section and `data-menu-group-heading` on its title, and everything else the section
+ * holds is a row: `menuitemradio` for a model, and the choice row `account-picker.ts`
+ * builds for a provider that pools logins. So a row is anything that is not the title
+ * or the position sentinel, which is also what keeps this correct if a provider ever
+ * renders a wrapper instead of bare buttons. The current model's `aria-checked` marks
+ * the provider in use, and the default is exactly what was asked for: everything
+ * closed except that one.
+ *
+ * Every rule in this section is armed on the marker the enhancer writes on the menu it
+ * wired. Contraction with no way to open a group would leave every other provider's
+ * rows unreachable, so a menu the enhancer did not reach keeps upstream's flat column
+ * instead of a list of titles that cannot be opened.
+ *
+ * Opening is deliberate and nothing else: the group holding the current model, or a
+ * click (or Enter and Space) through the enhancer. Hover is absent because the
+ * pointer crosses provider titles on its way down the list, and `:focus-within` is
+ * absent for a sharper reason — the enhancer makes each heading focusable, so the
+ * group whose heading the menu focuses first opened itself on every visit.
+ *
+ * `display` is the property that hides a row, not `visibility`: a hidden row must
+ * leave the layout entirely, and the enhancer in `model-groups.ts` is what keeps the
+ * keyboard honest by moving focus between the rows that are on screen. */
+[role='menu'][data-dsh-group-keys='true']
+  > [data-menu-group] > :not([data-menu-group-heading], [data-menu-group-start]) {
+  display: none;
+}
+
+[role='menu'][data-dsh-group-keys='true']
+  > [data-menu-group]:has(> [aria-checked='true'])
+  > :not([data-menu-group-heading], [data-menu-group-start]),
+[role='menu'][data-dsh-group-keys='true']
+  > [data-menu-group]:has(> [data-menu-group-heading][aria-expanded='true'])
+  > :not([data-menu-group-heading], [data-menu-group-start]) {
+  display: flex;
+}
+
+/* The title is the control. Its chevron is drawn from borders rather than an icon
+ * font, so it inherits `currentColor` and works in both palettes. */
+[data-menu-group-heading] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+
+[data-menu-group-heading]::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg) translateY(-1px);
+  transition-property: transform;
+  transition-duration: var(--ds-transition-duration-fast);
+  transition-timing-function: var(--ds-ease-standard);
+}
+
+[data-menu-group]:has(> [data-menu-group-heading][aria-expanded='true']) > [data-menu-group-heading]::after {
+  transform: rotate(45deg) translateY(-2px);
+}
+
+/* A provider with many routes scrolls inside its own box instead of stretching the
+ * dropdown, and it keys on the row count rather than on the provider's name, so a
+ * localized label cannot miss it. The group's own heading is sticky, so the box keeps
+ * its title while it scrolls. */
+[role='menu'][data-dsh-group-keys='true'] > [data-menu-group]:has(> :nth-child(n + 12)) {
+  max-height: 15rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--dsw-radius-sm);
+}
+
+/* A provider that pools logins is one group with one row of account choices, not one
+ * group per login: the enhancer hides every pool section except the one in use and puts
+ * its choice row under that section's title. Hidden rather than removed — a choice
+ * clicks the row it stands for, which is what keeps the account and the model two
+ * halves of one selection. */
+[data-menu-group][data-dsh-pool-hidden] {
+  display: none;
+}
+
+/* The choice row: equal pills that wrap into a block, with a scroll cap. Its width is
+ * capped in `rem` rather than set to `100%`, because a wrapping flex container's
+ * intrinsic width is one line of every choice and the dropdown card is sized to its
+ * content — uncapped, an eleven-account pool would widen the card to its maximum. */
+[data-dsh-picker] {
+  flex-wrap: wrap;
+  gap: 3px;
+  max-width: 15rem;
+  max-height: 6.5rem;
+  margin: 2px 0 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* One size for every choice, fixed in `rem`: a pool's logins differ in length
+ * (`v` beside `claude1`), and letting each pill size to its own text wraps the row into
+ * a ragged edge. A capsule radius states the circular arc back to the theme's universal
+ * superellipse, which would otherwise square off the pill's ends, and the label is
+ * centred in its cell so a narrow name does not sit off to one side. */
+[data-dsh-picker] > [role='menuitemradio'] {
+  position: relative;
+  display: block;
+  flex: 0 0 4.5rem;
+  min-height: 22px;
+  padding: 2px 6px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition-property: background-color, border-color, color;
+  transition-duration: var(--ds-transition-duration-fast);
+  transition-timing-function: var(--ds-ease-standard);
+}
+
+[data-dsh-picker] > [role='menuitemradio']:hover {
+  background: var(--dsw-alias-interactive-bg-hover-accent);
+  color: var(--dsw-alias-label-primary);
+}
+
+/* The route in use: an accent outline, an accent wash, a leading dot, and a heavier
+ * weight. The text stays the menu's own label colour, because the accent is a light
+ * blue that clears 4.5:1 on neither palette's menu surface, and this pill is 11px.
+ * The dot states its own circular arc back to the theme's superellipse, and it is
+ * painted out of flow so the label keeps the centre its neighbours have. */
+[data-dsh-picker] > [role='menuitemradio'][aria-checked='true'] {
+  border-color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-interactive-bg-hover-accent);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+}
+
+[data-dsh-picker] > [role='menuitemradio'][aria-checked='true']::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 7px;
+  width: 5px;
+  height: 5px;
+  margin-top: -2.5px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsw-alias-state-business-primary);
+}
+
+/* ----------------------------------------------------------------------------
+ * 4. Overlay entrances
+ * ------------------------------------------------------------------------- */
+
+/* Upstream animates some overlays and not others, and none of them animate out.
+ * These give the floating layer one entrance, short enough to feel immediate:
+ * 4px of travel on a decelerating curve. The exit states upstream already
+ * publishes (`data-closing`, `data-state='closing'`) get the mirror. */
+@keyframes dsh-polish-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dsh-polish-pop-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(2px) scale(0.99);
+  }
+}
+
+[role='menu'],
+[role='listbox'],
+[role='tooltip'] {
+  animation: dsh-polish-pop-in var(--dsh-polish-pop) var(--ds-ease-out) both;
+  /* Overlays never scroll the page behind them. */
+  overscroll-behavior: contain;
+}
+
+/* A dialog can open a menu or a picker inside itself, and any transform — even
+ * the identity one a finished animation leaves behind under `fill-mode: both` —
+ * makes the element a containing block for `position: fixed` descendants, which
+ * would misplace that menu. Dialogues therefore fade, and only the small
+ * popovers travel. */
+[role='dialog'] {
+  animation: dsh-polish-fade-in var(--dsh-polish-pop) var(--ds-ease-out) both;
+  /* A dialog whose body grows past the fold keeps one content width instead of
+   * shifting sideways the moment it becomes scrollable. */
+  scrollbar-gutter: stable;
+}
+
+/* Tooltips follow the pointer: travel reads as lag there, so they fade only. */
+@keyframes dsh-polish-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+[role='tooltip'] {
+  animation-name: dsh-polish-fade-in;
+}
+
+[data-closing],
+[data-state='closing'] {
+  animation: dsh-polish-pop-out 120ms var(--ds-ease-standard) both;
+  pointer-events: none;
+}
+
+/* Dialogs are the one surface a person reads rather than scans, so the panel
+ * eases a touch further and its content column stops jumping when the body
+ * grows past the fold. */
+[role='dialog'] {
+  scrollbar-gutter: stable;
+}
+
+/* ----------------------------------------------------------------------------
+ * 5. Control feedback
+ * ------------------------------------------------------------------------- */
+
+/* Menus and options are the most-used controls in the app and the only ones
+ * small enough that a press can be acknowledged with travel rather than a
+ * colour change. The scale is deliberately small: at 0.985 a 28px row moves
+ * less than half a pixel, which reads as responsiveness rather than as motion.
+ *
+ * Only `transform` is declared, never `transition` — components already own
+ * their transition lists, and replacing one here would silently drop the colour
+ * fade that makes hover feel soft. Where a component declares no transition the
+ * press is instant, which is how a physical button behaves anyway. */
+[role='menuitem']:active:not([aria-disabled='true']),
+[role='option']:active:not([aria-disabled='true']) {
+  transform: scale(var(--dsh-polish-press));
+}
+
+/* Enter and space are the keyboard's press: the same acknowledgement, without a
+ * pointer. `:active` already covers the keys for buttons; these roles are divs
+ * upstream drives by hand, so the state travels on the attribute it sets. */
+[role='menuitem'][data-pressed],
+[role='option'][data-pressed] {
+  transform: scale(var(--dsh-polish-press));
+}
+
+/* Disabled controls should not invite a click, and should not keep the pointer
+ * feedback that a live control has. */
+button:disabled,
+[role='button'][aria-disabled='true'],
+[role='menuitem'][aria-disabled='true'],
+[role='option'][aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+/* Selected tabs and switches: the indicator is what moves, so it takes the
+ * spring. Components own the geometry; this only names the timing. */
+[role='tab'],
+[role='switch'],
+[role='tablist']::after {
+  transition-duration: var(--ds-transition-duration);
+}
+
+/* ----------------------------------------------------------------------------
+ * 6. Typography and text rendering
+ * ------------------------------------------------------------------------- */
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  /* The app is a window, not a page: no rubber-band over the shell. */
+  overscroll-behavior: none;
+}
+
+/* Prose is read, not scanned past: `pretty` keeps a single word off the last
+ * line, and balanced headings stop a two-word title from wrapping alone. */
+p,
+li,
+blockquote {
+  text-wrap: pretty;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+
+/* Code keeps its column alignment; the shell already ships a code stack with no
+ * bare `monospace` tail, so this only adds the numeric treatment. */
+code,
+kbd,
+samp,
+pre {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Selection, caret, and native control tint from the product accent instead of
+ * the browser default blue, which is the one colour on screen that belongs to
+ * no palette here. `color-mix` keeps the selection readable over both the page
+ * and elevated surfaces without a second token. */
+::selection {
+  background: color-mix(in oklab, var(--dsw-alias-state-business-primary) 26%, transparent);
+}
+
+* {
+  caret-color: var(--dsw-alias-state-business-primary);
+  accent-color: var(--dsw-alias-state-business-primary);
+}
+
+/* Placeholders should read as empty, not as disabled content. */
+::placeholder {
+  opacity: 0.7;
+}
+
+/* ----------------------------------------------------------------------------
+ * 5b. Panel toggles
+ * ------------------------------------------------------------------------- */
+
+/* A panel toggle animates the frame's grid track, which is a layout animation:
+ * every row inside re-wraps as the width changes, and no stylesheet can make that
+ * composited — the track width *is* the panel's layout, and only the owning
+ * component can animate a transform instead.
+ *
+ * An earlier revision of this sheet tried to compensate by collapsing every
+ * descendant's transition duration while `[data-animating]` was set, so that
+ * nothing competed with the track for frames. That was wrong: the sidebar's
+ * collapse is deliberately sequenced — its frozen-width content fades out over
+ * 150ms, and at that settle the rail controls enter over the remaining 150ms of
+ * the 300ms track — so zeroing those durations snapped the choreography into two
+ * jumps. Nothing here touches it now. What this layer contributes is the curve:
+ * a decelerating easing makes the same 300ms start decisively and settle, without
+ * moving a single timing the components are sequenced against. */
+
+/* The drag handles are 8px strips with no state of their own, so while a resize
+ * is in progress the only feedback is the panel following the pointer, and
+ * before it starts there is nothing at all to find. A hairline that fades in on
+ * hover and holds while dragging is the affordance.
+ *
+ * `corner-shape: round` is required, not decorative: the theme curves every
+ * rounded surface along a superellipse, which squares off a capsule end, so an
+ * uncapped radius has to opt out and the theme's own spec enforces the pair. */
+[data-side]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 2px;
+  margin: 0 auto;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsw-alias-state-business-primary);
+  opacity: 0;
+  transition-property: opacity;
+  transition-duration: var(--ds-transition-duration-fast);
+  transition-timing-function: var(--ds-ease-standard);
+}
+
+[data-side]:hover::after {
+  opacity: 0.45;
+}
+
+[data-side][data-dragging]::after {
+  opacity: 1;
+}
+
+/* ----------------------------------------------------------------------------
+ * 6b. Reading surfaces
+ * ------------------------------------------------------------------------- */
+
+/* A transcript row changed only its text colour on hover, which reads as a text
+ * effect rather than as something you can hit. The whole row takes a wash, from
+ * the opaque token: rows inside an expanded reasoning block are sticky over the
+ * scrolled content, and a translucent fill would let that content show through
+ * the row. */
+[data-disclosure-row] {
+  transition-property: background-color, color;
+  transition-duration: var(--ds-transition-duration-fast);
+  transition-timing-function: var(--ds-ease-standard);
+}
+
+[data-disclosure-row]:hover {
+  background-color: var(--dsw-alias-interactive-bg-hover-solid);
+  /* A wash with square corners on a row that sits in a rounded column is the one
+   * edge this rule could add, so the row takes the same rounding as the rest of
+   * the shell's rows. */
+  border-radius: var(--dsw-radius-sm);
+}
+
+/* The transcript is the longest scroll surface in the app, so a flick at its end
+ * must not travel on to the shell behind it. A stable gutter is deliberately not
+ * set here: with the themed scrollbar the bar already occupies its own space
+ * whenever there is one, and reserving it unconditionally would narrow the
+ * column while the transcript still fits. */
+[data-chat-flow] {
+  overscroll-behavior: contain;
+}
+
+/* Toasts are the one floating surface that arrives without being asked for, so
+ * they get the same entrance as a menu. `role='alert'` also carries inline
+ * validation text, where a short lift is harmless and makes it noticed. */
+[role='alert'] {
+  animation: dsh-polish-pop-in var(--dsh-polish-pop) var(--ds-ease-out) both;
+}
+
+/* ----------------------------------------------------------------------------
+ * 6c. Reading surface detail
+ * ------------------------------------------------------------------------- */
+
+/* The transcript is read far more than it is scanned, so its prose gets the
+ * rhythm a column wants rather than the margins chrome carries: a heading sits
+ * closer to the text it introduces than to the text above it, and the first one
+ * in a message does not push the message down. */
+[data-conversation-content] :is(h1, h2, h3, h4) {
+  letter-spacing: -0.01em;
+  margin-block-start: 1.6em;
+  margin-block-end: 0.55em;
+}
+
+[data-conversation-content] :is(h1, h2, h3, h4):first-child {
+  margin-block-start: 0;
+}
+
+/* Tables are the shape this fork spends the most effort getting right on the way
+ * in (the markdown stream pass repairs the delimiter rows a provider glued), so
+ * the rendered table should look deliberate: a tinted header, a zebra wash,
+ * hairline rules, and the same rounding as every other surface. Separate borders
+ * are what let the outer corners land on the cells rather than on a collapsed
+ * frame, and the last row keeps no rule so the rounding has no stray line. */
+[data-conversation-content] table {
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: var(--dsw-radius-md);
+  overflow: hidden;
+  margin-block: 0.9em;
+  font-size: 0.95em;
+}
+
+[data-conversation-content] th,
+[data-conversation-content] td {
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  padding: 0.45em 0.7em;
+  text-align: left;
+}
+
+[data-conversation-content] thead th {
+  background-color: var(--dsw-alias-interactive-bg-hover-solid);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+[data-conversation-content] tbody tr:nth-child(even) td {
+  background-color: var(--dsw-alias-interactive-bg-hover-solid);
+}
+
+[data-conversation-content] tbody tr:hover td {
+  background-color: var(--dsw-alias-interactive-bg-hover-solid);
+}
+
+[data-conversation-content] tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Code reads as one material whether it is a token in a sentence or a block: the
+ * surface one step above the transcript, a hairline, and the card rounding. */
+[data-conversation-content] :not(pre) > code {
+  background-color: var(--dsw-alias-bg-layer-1);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-xs);
+  padding: 0.1em 0.35em;
+  font-size: 0.92em;
+}
+
+[data-conversation-content] pre {
+  background-color: var(--dsw-alias-bg-layer-1);
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+}
+
+/* A quote is a note beside the text, not a region of it, so the accent arrives as
+ * a bar on the leading edge and the wash stays behind the words. */
+[data-conversation-content] blockquote {
+  background-color: var(--dsw-alias-interactive-bg-hover-solid);
+  border-inline-start: 2px solid var(--dsw-alias-state-business-primary);
+  border-radius: 0 var(--dsw-radius-sm) var(--dsw-radius-sm) 0;
+  padding: 0.4em 0.8em;
+}
+
+[data-conversation-content] hr {
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+  border-inline: 0;
+  border-bottom: 0;
+  margin-block: 1.2em;
+}
+
+/* A link in an answer is the one thing in the prose that is also a control, so it
+ * keeps the underline and gains the same short colour transition every other
+ * control in the shell has. */
+[data-conversation-content] a {
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.18em;
+  transition-property: color, text-decoration-color;
+  transition-duration: var(--ds-transition-duration-fast);
+  transition-timing-function: var(--ds-ease-standard);
+}
+
+/* The row you are in. `aria-current='page'` is how the shell states that, and
+ * until now it changed nothing visible, so the session open behind the sidebar was
+ * indistinguishable from the ones around it and the settings section you were
+ * reading looked like its neighbours. One treatment covers both: an accent bar on
+ * the leading edge, the accent wash both palettes carry, and a hover step that
+ * keeps the pointer legible over it. */
+[aria-current='page'] {
+  background-color: var(--dsw-alias-interactive-bg-hover-accent);
+  border-radius: var(--dsw-radius-sm);
+  box-shadow: inset 2px 0 0 0 var(--dsw-alias-state-business-primary);
+}
+
+[aria-current='page']:hover {
+  background-color: var(--dsw-alias-interactive-bg-hover-solid);
+}
+
+/* ----------------------------------------------------------------------------
+ * 7. Scrollbars
+ * ------------------------------------------------------------------------- */
+
+/* The skin and its tokens belong to the theme; the thumb is what a person
+ * actually touches, so it gets the same feedback as every other control. Set as
+ * longhands so a theme that also transitions the thumb's shadow keeps it. */
+::-webkit-scrollbar-thumb {
+  transition-property: background-color;
+  transition-duration: var(--ds-transition-duration-fast);
+  transition-timing-function: var(--ds-ease-standard);
+}
+
+/* ----------------------------------------------------------------------------
+ * 8. Preferences and accessibility
+ * ------------------------------------------------------------------------- */
+
+/* Someone who asked for less motion asked for all of it, including this
+ * layer's: the entrances go, and the shell's own transitions collapse to a
+ * duration that cannot be perceived as travel. Colour and opacity still change,
+ * so state remains legible. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ds-transition-duration-fast: 1ms;
+    --ds-transition-duration: 1ms;
+    --ds-transition-duration-slow: 1ms;
+    --dsh-polish-pop: 1ms;
+    --dsh-polish-lift: 1ms;
+  }
+
+  :root:root *,
+  :root:root *::before,
+  :root:root *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* More contrast: the hairlines that separate surfaces get stronger rather than
+ * the whole palette being repainted. */
+@media (prefers-contrast: more) {
+  :root {
+    --dsw-focus-ring-width: 3px;
+  }
+
+  [role='dialog'],
+  [role='menu'],
+  [role='listbox'] {
+    outline: 1px solid var(--dsw-alias-border-l4);
+  }
+}
