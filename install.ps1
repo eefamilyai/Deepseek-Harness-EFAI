@@ -10,8 +10,8 @@
 #   2. Installs the desktop app (the unmodified upstream source of the tag in UPSTREAM) unless one is
 #      already installed. Pass -UpdateApp to reinstall it over an older one.
 #   3. Unpacks the plugin bundle to %LOCALAPPDATA%\dsh-efai\bundle, keeping the Python environment.
-#   4. Registers the bundle in the profile (default: general) with `dsh plugin add`, after removing the
-#      entries older builds of this project left behind.
+#   4. Repairs the profile (default: desktop, the one the stock app boots; `DSH_DESKTOP_PROFILE` or -Profile
+#      choose another), then registers the bundle, its plugins and the extra bundles with `dsh plugin add`.
 #   5. Provisions the Python runtime that the kernel and Kiln providers use (uv, best effort).
 #
 # It never touches $DSH_HOME settings, sessions, or keys.
@@ -19,7 +19,7 @@
 param(
   [string] $Repo = $(if ($env:DSH_EFAI_REPO) { $env:DSH_EFAI_REPO } else { 'eefamilyai/Deepseek-Harness-EFAI' }),
   [string] $Tag = '',
-  [string] $Profile = 'general',
+  [string] $Profile = $(if ($env:DSH_DESKTOP_PROFILE) { $env:DSH_DESKTOP_PROFILE } else { 'desktop' }),
   [string] $Bundle = '',
   [string] $AppDir = (Join-Path $env:LOCALAPPDATA 'Programs\DeepSeek Harness'),
   [switch] $SkipApp,
@@ -112,49 +112,51 @@ if (-not (Test-Path $manifest)) {
 $cli = Join-Path $AppDir 'resources\runtime\cli\bin\dsh.cmd'
 if (-not (Test-Path $cli)) { Die "the dsh command is missing at $cli; is the desktop app installed?" }
 
-# Entries that older builds of this project (the source fork) left in profiles. They name packages no
-# stock install ships; one of them makes every later `dsh plugin add` fail for the whole profile.
-$legacy = @(
-  '@deepseek-ai/dsh-efai-base', '@deepseek-ai/dsh-efai-web',
-  '@deepseek-ai/dsh-experimental-agent-team-profile', '@deepseek-ai/dsh-experimental-schedule-bundle'
-)
-$json = Get-Content $manifest -Raw | ConvertFrom-Json
-$changed = $false
-if ($json.dsh.profile.bundles) {
-  $kept = @($json.dsh.profile.bundles | Where-Object { $legacy -notcontains $_ })
-  if ($kept.Count -ne @($json.dsh.profile.bundles).Count) { $json.dsh.profile.bundles = $kept; $changed = $true }
-}
-if ($json.dependencies) {
-  foreach ($name in $legacy) {
-    if ($json.dependencies.PSObject.Properties.Name -contains $name) { $json.dependencies.PSObject.Properties.Remove($name); $changed = $true }
-  }
-}
-if ($changed) {
-  Copy-Item $manifest "$manifest.efai-backup" -Force
-  [IO.File]::WriteAllText($manifest, ($json | ConvertTo-Json -Depth 10) + "`n", (New-Object Text.UTF8Encoding($false)))
-  Say "Removed leftover fork bundle entries from $manifest (backup: package.json.efai-backup)"
+# Older builds of this project (the source fork) left entries in profiles that a stock install cannot use:
+# bundle names that resolve nowhere, and `disabled: true` rows that only made sense while a replacement
+# build was mounted from a source checkout. repair-profile.mjs removes them (the originals are saved as
+# *.efai-backup). It runs on the desktop app's own Node runtime, so nothing needs to be installed.
+$repair = Join-Path $BundleDir 'tools\repair-profile.mjs'
+$prefer = $ErrorActionPreference
+$env:ELECTRON_RUN_AS_NODE = '1'
+$ErrorActionPreference = 'Continue'
+& $AppExe $repair $profileDir 2>&1 | ForEach-Object { Say "  $_" }
+$repairExit = $LASTEXITCODE
+$ErrorActionPreference = $prefer
+Remove-Item Env:\ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
+if ($repairExit -ne 0) { Die "repairing profile '$Profile' failed (exit $repairExit)" }
+
+$quiet = 'declares no dsh.bundle|^\s*(profile )?layer\s*$|^\[WARN\]|^\s+- @deepseek|^The linked in|^This might cause|^\s*$|^Update available|^Changelog|^\s*\+ |^dependencies:|^\s*Already up to date|Lockfile passes|^\s*Done in'
+function Invoke-Dsh {
+  param([string[]] $PluginArgs)
+  $ErrorActionPreference = 'Continue'   # dsh prints warnings on stderr
+  & $cli plugin --profile $Profile @PluginArgs 2>&1 | ForEach-Object { "$_" } | Where-Object { $_ -notmatch $quiet } | ForEach-Object { Write-Host "  $_" }
+  $exit = $LASTEXITCODE
+  $ErrorActionPreference = $prefer
+  return $exit
 }
 
 Say "Registering the bundle in profile '$Profile'"
-$prefer = $ErrorActionPreference; $ErrorActionPreference = 'Continue'   # dsh prints warnings on stderr
-& $cli plugin --profile $Profile add $BundleDir 2>&1 | ForEach-Object { "$_" } | Where-Object { $_ -notmatch 'declares no dsh.bundle|^\s*(profile )?layer\s*$|^\[WARN\]|^\s+- @deepseek|^The linked in|^This might cause|^\s*$|^Update available|^Changelog' }
-$bundleExit = $LASTEXITCODE
-$ErrorActionPreference = $prefer
-if ($bundleExit -ne 0) { Die "dsh plugin add failed (exit $bundleExit); see the diagnostics path it printed" }
+$exit = Invoke-Dsh @('add', $BundleDir)
+if ($exit -ne 0) { Die "dsh plugin add failed (exit $exit); see the diagnostics path it printed" }
 
 # The bundle's rows name its plugins (`@deepseek-ai/dsh-kernel`, ...). A row resolves its package from the
 # profile that owns it, so each plugin is linked into the profile as well; the links point into the bundle
-# directory, which keeps one physical copy (and one module instance) of every plugin. This also lists
-# each plugin on the Plugins page.
+# directory, which keeps one physical copy (and one module instance) of every plugin.
 $plugins = Get-Content (Join-Path $BundleDir 'plugins.json') -Raw | ConvertFrom-Json
 $specs = @($plugins | ForEach-Object { 'link:' + ((Join-Path $BundleDir $_.path) -replace '\\', '/') })
 Say "Linking $($specs.Count) plugins into the profile"
-$ErrorActionPreference = 'Continue'
-& $cli plugin --profile $Profile add @specs 2>&1 | ForEach-Object { "$_" } | Where-Object { $_ -notmatch 'declares no dsh.bundle|^\s*(profile )?layer\s*$|^\[WARN\]|^\s+- @deepseek|^The linked in|^This might cause|^\s*$|^Update available|^Changelog' }
-$linkExit = $LASTEXITCODE
-$ErrorActionPreference = $prefer
-if ($linkExit -ne 0) { Die "linking the plugins failed (exit $linkExit)" }
+$exit = Invoke-Dsh (@('add') + $specs)
+if ($exit -ne 0) { Die "linking the plugins failed (exit $exit)" }
 
+# Separate bundles of the same release (plain JavaScript plugins with their own layer, e.g. the SearXNG
+# search provider). Each is its own entry in the profile, so it can be removed on its own.
+$extras = @(Get-Content (Join-Path $BundleDir 'bundles.json') -Raw | ConvertFrom-Json)
+foreach ($extra in $extras) {
+  Say "Registering $($extra.name)"
+  $exit = Invoke-Dsh @('add', (Join-Path $BundleDir $extra.path))
+  if ($exit -ne 0) { Die "dsh plugin add $($extra.name) failed (exit $exit)" }
+}
 # 5. Python ---------------------------------------------------------------------------------------------
 $runtime = Join-Path $BundleDir 'python\kiln\runtime'
 if (-not $SkipPython -and (Test-Path (Join-Path $runtime 'pyproject.toml'))) {

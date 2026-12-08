@@ -1,0 +1,35 @@
+{
+    "name":  "dsh-web-search-searxng",
+    "version":  "0.1.0",
+    "description":  "SearXNG-backed web_search provider for DeepSeek Harness: points the search tool at your own SearXNG endpoint instead of a paid search API",
+    "type":  "module",
+    "main":  "src/index.js",
+    "exports":  {
+                    ".":  "./src/index.js",
+                    "./cordis.patch.yml":  "./cordis.patch.yml",
+                    "./package.json":  "./package.json"
+                },
+    "files":  [
+                  "src",
+                  "cordis.patch.yml",
+                  "README.md"
+              ],
+    "license":  "MIT",
+    "engines":  {
+                    "dsh":  "\u003e=0.2.2 \u003c0.3.0"
+                },
+    "dsh":  {
+                "bundle":  {
+                               "patch":  "./cordis.patch.yml"
+                           }
+            },
+    "scripts":  {
+                    "test":  "node ../../scripts/test-searxng.mjs"
+                },
+    "peerDependencies":  {
+                             "@deepseek-ai/cordis":  "*",
+                             "@deepseek-ai/dsh-web":  "*",
+                             "@deepseek-ai/schemastery":  "*"
+                         },
+    "private":  true
+}

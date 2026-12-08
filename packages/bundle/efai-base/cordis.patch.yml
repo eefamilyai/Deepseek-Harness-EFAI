@@ -229,8 +229,16 @@
     # identical across every profile under the harness home. An edit in any
     # profile is written into every other profile's files; running profiles
     # reload it live. Exclude a profile with `config.exclude`.
+    #
+    # OFF by default. It writes bundle lists and `disabled` flags into every other
+    # profile too, so one stale profile (a `disabled: true` left over from a
+    # replacement plugin mounted in another profile, a bundle name that does not
+    # resolve here) silently breaks all of them, and installing the EFAI bundle
+    # into one profile edits the others. Turn it on from the Plugins page when
+    # several profiles really are meant to match.
     - id: profile-sync
       name: '@deepseek-ai/dsh-profile-sync'
+      disabled: true
 
     # The runtime roster. It owns the kernel and conventional-tool switches as
     # live config fields, and the turn boundary that holds a change back until

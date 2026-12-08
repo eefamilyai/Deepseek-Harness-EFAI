@@ -1,0 +1,17 @@
+# Bundle layer of dsh-web-search-searxng.
+#
+# 1. Mounts the provider with the SearXNG endpoint it queries.
+# 2. Points the web service's search at it. A patch replaces a row's whole config, so
+#    `fetchProvider` is restated with the value the shipped `web` row carries.
+#
+# Change `baseURL` here (or override the row from your own profile cordis.patch.yml) to use another instance.
+- id: web
+  config:
+    searchProvider: searxng
+    fetchProvider: http
+
+- insert:
+    - id: web-search-searxng
+      name: dsh-web-search-searxng
+      config:
+        baseURL: https://search.reggilion.com

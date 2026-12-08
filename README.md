@@ -12,6 +12,12 @@ irm https://raw.githubusercontent.com/eefamilyai/Deepseek-Harness-EFAI/master/in
 
 The bundle shows up as **dsh-efai** in the Plugins tab. Options: `-Profile <name>`, `-Tag <release tag>`, `-SkipApp`, `-UpdateApp`, `-SkipPython`, `-Bundle <zip>` (a local zip instead of a download).
 
+## Which profile
+
+The stock desktop app always boots the `desktop` profile (`~/.dsh/profiles/desktop`), so that is where `install.ps1` installs by default (`-Profile` or `DSH_DESKTOP_PROFILE` choose another). The old source-fork build booted whatever `DSH_DESKTOP_PROFILE` named (`general` here); a profile it left behind is repaired by `install.ps1` (`tools/repair-profile.mjs`): dead fork bundle names are removed and `disabled: true` rows that only existed to mount a replacement build from a checkout are dropped, with the originals saved as `*.efai-backup`. Restart the app completely (also from the tray) after installing: bundle changes load at start.
+
+`profile-sync` is installed but switched off. It copies bundle lists and `disabled` flags into every profile under `~/.dsh`, which is how a stale profile breaks the others. Turn it on in Plugins if you want that.
+
 ## Updates
 
 - **The app.** The installer is built from upstream's source at the tag in `UPSTREAM`, unsigned, with one build-time change: its update feed points at this repository's releases (`releases/latest/download/nightly.yml`). Settings, "Check for updates" then offers the newest release. The release must be the repository's **Latest** (never marked pre-release), and must attach the installer, its `.blockmap`, and `nightly.yml`/`stable.yml`/`develop.yml`.

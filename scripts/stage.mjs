@@ -156,6 +156,28 @@ function undeclaredImports(root, allowed) {
   return [...found]
 }
 
+mkdirSync(join(OUT, 'tools'), { recursive: true })
+cpSync(join(HERE, 'scripts', 'repair-profile.mjs'), join(OUT, 'tools', 'repair-profile.mjs'))
+
+// Plain-JavaScript bundles under `plugins/` are separate bundles: each keeps its own `dsh.bundle` layer and
+// is installed into the profile as its own entry (so it can be removed on its own).
+const extraBundles = []
+const pluginsRoot = join(HERE, 'plugins')
+if (existsSync(pluginsRoot)) {
+  for (const entry of readdirSync(pluginsRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const from = join(pluginsRoot, entry.name)
+    const to = join(OUT, 'plugins', entry.name)
+    cpSync(from, to, { recursive: true, filter: source => !/[\\/](node_modules|test)([\\/]|$)/.test(relative(from, source)) })
+    const manifest = JSON.parse(readFileSync(join(to, 'package.json'), 'utf8'))
+    const unresolved = undeclaredImports(to, new Set([manifest.name, ...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.peerDependencies ?? {})]))
+    if (unresolved.length > 0) problems.push(`  ${manifest.name}: ${unresolved.join(', ')}`)
+    extraBundles.push({ name: manifest.name, path: `plugins/${entry.name}` })
+    console.log(`stage: bundle ${manifest.name}`)
+  }
+}
+writeFileSync(join(OUT, 'bundles.json'), `${JSON.stringify(extraBundles, null, 2)}\n`)
+
 if (problems.length > 0) {
   throw new Error(`stage: Node-side code imports packages its manifest does not declare (add a peerDependency for a harness package, a dependency for a third-party one):\n${problems.join('\n')}`)
 }
