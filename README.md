@@ -39,6 +39,15 @@ The stock desktop app always boots the `desktop` profile (`~/.dsh/profiles/deskt
 | `scripts/sync-nas.ps1` | Mirrors this source to the NAS over ssh. |
 | `docs/TRIAGE.md` | What happened to each upstream file the old fork patched. |
 
+## Session tools
+
+Two plugins give the model its own history and other sessions.
+
+- `tool-session-transcript` (`transcript_outline`, `transcript_read`, `transcript_search`): reads the full stored transcript of a session, including what compaction removed from context. Reads the caller's own session by default, any other by id.
+- `tool-session-link` (`session_find`, `session_status`, `session_message`): finds other sessions and messages them. The target reads the message as a request from another agent, an idle or stored session wakes, and `wait_seconds` returns its reply. The `@` session tag in the composer gives the model a session id to use.
+
+Per-plugin settings are in each package's README.
+
 ## Build
 
 Needs Node `^24.22.3`, PowerShell 7 on `PATH` (the desktop packaging gate requires it), git, and about 15 GB free on a local disk. Do not build on a network share.

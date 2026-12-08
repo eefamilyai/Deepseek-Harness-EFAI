@@ -1,6 +1,6 @@
 {
   "name": "dsh-efai-plugins",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "EFAI plugins for DeepSeek Harness, built against the upstream tag in UPSTREAM and installed into a stock harness with install.ps1",
   "type": "module",

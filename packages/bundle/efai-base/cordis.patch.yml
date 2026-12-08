@@ -191,6 +191,13 @@
     - id: command-session-info
       name: '@deepseek-ai/dsh-command-session-info'
 
+    # Read the full transcript of a session — the event log on disk, including what
+    # compaction has removed from the model's context: `transcript_outline`,
+    # `transcript_read` and `transcript_search`. They read the caller's own session by
+    # default and any other session by id.
+    - id: tool-session-transcript
+      name: '@deepseek-ai/dsh-tool-session-transcript'
+
     # Upstream's editor tool, which upstream's own base bundle does not mount.
     - id: tool-str-replace-editor
       name: '@deepseek-ai/dsh-tool-str-replace-editor'

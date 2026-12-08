@@ -72,6 +72,14 @@
     - id: ui-skill-mention
       name: '@deepseek-ai/dsh-client-ui-skill-mention'
 
+    # Sessions that work together: `session_find` lists the other sessions,
+    # `session_status` shows where one stands, and `session_message` sends it a
+    # message it acts on, optionally waiting for its reply. Needs the Web layer's session
+    # controller, so it lives here rather than in the shared base. Upstream's own
+    # `session_send_message` stays off; these are the fuller tools.
+    - id: tool-session-link
+      name: '@deepseek-ai/dsh-tool-session-link'
+
 # The Profiles tab (`profile-hub`) and the Skills tab (`skills-studio`) are
 # switched off; EFAI-REMOVED-PLUGINS.md has their rows and how to restore them.
 
