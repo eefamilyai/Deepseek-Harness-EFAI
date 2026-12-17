@@ -1,0 +1,126 @@
+# Follow DeepSeek Harness releases.
+#
+# The installed app updates from THIS repository's latest release (see desktop/efai-update-feed.mjs),
+# not from deepseek-ai/deepseek-harness. So a new upstream release reaches the app only after this
+# repository has a release built from it. This workflow does that: it looks for upstream releases that
+# have no matching `efai-v*-<upstream version>` release here, builds the plugins and the unsigned
+# installer against the newest one, and publishes it as Latest.
+#
+# A new upstream can break a plugin (an API change). Then the build fails, nothing is published, the
+# app stays on its current version, and GitHub emails the failure. Fix the plugin, push, and the next
+# run (or "Run workflow") publishes.
+name: Follow upstream
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Upstream tag to build (default: the newest upstream release). Builds even if a release already exists.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: follow-upstream
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.pick.outputs.tag }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_TAG:-}" ]; then
+            echo "tag=${INPUT_TAG}" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          latest=$(gh api 'repos/deepseek-ai/deepseek-harness/releases?per_page=20' \
+            --jq '[.[] | select(.draft == false and (.tag_name | startswith("dsh-v")))][0].tag_name')
+          if [ -z "$latest" ] || [ "$latest" = "null" ]; then echo "no upstream release found"; exit 1; fi
+          version="${latest#dsh-v}"
+          if gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq '.[].tagName' | grep -qE "^efai-v.*-${version//./\\.}$"; then
+            echo "upstream $latest already has a release here"; echo "tag=" >> "$GITHUB_OUTPUT"
+          else
+            echo "new upstream release: $latest"; echo "tag=$latest" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: detect
+    if: needs.detect.outputs.tag != ''
+    runs-on: windows-latest
+    timeout-minutes: 180
+    env:
+      UPSTREAM_TAG: ${{ needs.detect.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      DSH_PNPM_STORE: ${{ github.workspace }}\..\pnpm-store
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install pnpm
+        shell: pwsh
+        run: npm install -g pnpm@11
+
+      - name: Point the build at the new upstream tag
+        shell: pwsh
+        run: |
+          Set-Content UPSTREAM $env:UPSTREAM_TAG -NoNewline -Encoding ascii
+          Add-Content UPSTREAM ''
+          # engines.dsh accepts every prerelease and release of the upstream minor line.
+          $version = $env:UPSTREAM_TAG -replace '^dsh-v', ''
+          if ($version -notmatch '^(\d+)\.(\d+)\.') { throw "unexpected upstream tag $env:UPSTREAM_TAG" }
+          $range = ">=$($Matches[1]).$($Matches[2]).0-0 <$($Matches[1]).$([int]$Matches[2] + 1).0"
+          foreach ($file in 'package.json', 'plugins/dsh-web-search-searxng/package.json') {
+            $json = Get-Content $file -Raw
+            $json = [regex]::Replace($json, '("dsh"\s*:\s*)"[^"]*"(?=\s*\n?\s*\})', "`$1`"$range`"")
+            Set-Content $file $json -NoNewline -Encoding utf8
+          }
+          Write-Host "UPSTREAM=$env:UPSTREAM_TAG engines.dsh=$range"
+
+      - name: Build the plugins
+        shell: pwsh
+        run: ./scripts/build.ps1 -Stage all
+
+      - name: Build the desktop installer
+        shell: pwsh
+        run: ./scripts/build.ps1 -Stage desktop
+
+      - name: Assemble the release
+        shell: pwsh
+        run: ./scripts/release.ps1 -SkipBuild
+
+      - name: Record the new upstream in the repository
+        shell: pwsh
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add UPSTREAM package.json plugins/dsh-web-search-searxng/package.json
+          if (git diff --cached --quiet) { Write-Host 'UPSTREAM unchanged' } else {
+            git commit -m "Follow upstream $env:UPSTREAM_TAG"
+            git push origin HEAD:master
+          }
+
+      - name: Publish the release
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $upstream = $env:UPSTREAM_TAG -replace '^dsh-v', ''
+          $tag = "efai-v$version-$upstream"
+          $files = Get-ChildItem dist/release -File | ForEach-Object { $_.FullName }
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) { gh release delete $tag --yes --cleanup-tag }
+          gh release create $tag @files --target master --latest --title "EFAI plugins $version on DeepSeek Harness $upstream"

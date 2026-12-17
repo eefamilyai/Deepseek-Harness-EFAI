@@ -36,14 +36,14 @@ function metadataOf(
 ): { title: string | undefined; lastPromptAt: number | null } {
   const live = ctx.sessions.get(header.id)
   if (live !== undefined) {
+    const snapshot = ctx.sessionProjections.getProjections(live, ['title'])
     return {
-      title: ctx.sessionProjections.snapshot(live, ['title']).values.title ?? undefined,
+      title: 'error' in snapshot ? undefined : snapshot.values.title ?? undefined,
       lastPromptAt: ctx.sessionQuery.getListMetadata(live).lastPromptAt,
     }
   }
-  const cache = ctx.get('sessionProjectionCache')
-  const snapshot = cache?.cachedSnapshot(header, ['title', 'sessionListMetadata'])
-    ?? cache?.cachedPredecessorTitle(header)
+  const snapshot = ctx.sessionProjections.getProjectionsFromCache(header, ['title', 'sessionListMetadata'])
+    ?? ctx.sessionProjections.getProjectionsFromCache(header, ['title'], { acceptLowerFormatVersion: true })
   return {
     title: snapshot?.values.title ?? undefined,
     lastPromptAt: snapshot?.values.sessionListMetadata?.lastPromptAt ?? null,

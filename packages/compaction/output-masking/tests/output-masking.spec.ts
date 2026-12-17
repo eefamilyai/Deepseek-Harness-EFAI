@@ -19,7 +19,6 @@ import TokenMeter from '@deepseek-ai/dsh-token-meter'
 import * as masking from '@deepseek-ai/dsh-output-masking'
 import {
   MASK_MARKER,
-  MASKING_PROJECTION,
   callTarget,
   emptyMaskingSurface,
   foldMaskingSurface,
@@ -238,9 +237,8 @@ describe('the pass ahead of each step', () => {
     // A second step finds nothing left to mask.
     await step(ctx, sessionAgent(session))
     expect(session.snapshotEvents().filter(event => event.type === 'compaction/prune')).toHaveLength(4)
-    // The projection is host-only, so it has no wire view to read from a snapshot;
-    // the deprecated accessor still answers the live state.
-    const state = ctx.sessionProjections.stateOf(session, MASKING_PROJECTION) as MaskingSurface
+    // The projection is host-only: fold the committed log, which is what the live state is.
+    const state = surfaceOf(session)
     expect(state.nodes.filter(node => node.result?.masked === true).map(node => node.result?.target)).toEqual(['f0.ts', 'f1.ts', 'f2.ts', 'f3.ts'])
   })
 
@@ -283,7 +281,7 @@ describe('pricing', () => {
     await replayCtx.plugin(TokenMeter)
     const replay = await createUnpublishedSession(replayCtx, { id: SessionId('priced-replay'), seed: session.snapshotEvents() })
     expect(replayCtx.tokenMeter.measure(replay).surfaceTokens).toBe(live)
-    const state = ctx.sessionProjections.stateOf(session, MASKING_PROJECTION) as MaskingSurface
+    const state = surfaceOf(session)
     expect(state.nodes.reduce((sum, node) => sum + node.tokens, 0)).toBe(live)
   })
 })

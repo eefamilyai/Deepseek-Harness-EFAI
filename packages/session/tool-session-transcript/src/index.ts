@@ -393,7 +393,6 @@ export function apply(ctx: Context, config: Config): void {
 
   ctx.tools.register(defineTool({
     name: 'transcript_outline',
-    environment: 'independent',
     description: [
       'Outline the full transcript of a session: size, compactions, and one line per turn (prompt, tools used, how it ended, final reply).',
       'The transcript is the session\'s complete event log, kept on disk even after context compaction removed the early part from what you can see.',
@@ -417,7 +416,6 @@ export function apply(ctx: Context, config: Config): void {
 
   ctx.tools.register(defineTool({
     name: 'transcript_read',
-    environment: 'independent',
     description: [
       'Read events from the full transcript of a session, in order, with seq numbers (#seq).',
       'Select a window with from_seq/to_seq or a whole turn with turn=<n>, or take the end of the log with tail=true.',
@@ -453,7 +451,6 @@ export function apply(ctx: Context, config: Config): void {
 
   ctx.tools.register(defineTool({
     name: 'transcript_search',
-    environment: 'independent',
     description: [
       'Search the full transcript of a session for text, including events compaction removed from your context.',
       'Literal and case-insensitive by default; regex=true takes a JavaScript regular expression.',

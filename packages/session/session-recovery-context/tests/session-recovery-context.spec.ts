@@ -35,7 +35,6 @@ import * as recovery from '@deepseek-ai/dsh-session-recovery-context'
 import {
   HANDOFF_PREAMBLE,
   HANDOFF_SOURCE_KIND,
-  LEDGER_PROJECTION,
   compactionRecordFilename,
   emptyLedger,
   extractSection,
@@ -386,7 +385,7 @@ describe('the step that carries the handoff', () => {
     const first = await step(ctx, agent)
     if (first === 'rejected') throw new Error('unexpected reject')
     commit(session, first)
-    expect((ctx.sessionProjections.stateOf(session, LEDGER_PROJECTION) as Ledger).handedOffSeq).not.toBeNull()
+    expect(ledgerOf(session).handedOffSeq).not.toBeNull()
     expect(await step(ctx, agent)).toHaveLength(1)
 
     compact(session, 'c-2')

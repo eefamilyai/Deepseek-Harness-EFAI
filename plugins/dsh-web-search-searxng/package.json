@@ -16,7 +16,7 @@
               ],
     "license":  "MIT",
     "engines":  {
-                    "dsh":  "\u003e=0.2.2 \u003c0.3.0"
+                    "dsh":  ">=0.3.0-0 <0.4.0"
                 },
     "dsh":  {
                 "bundle":  {

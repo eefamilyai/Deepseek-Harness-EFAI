@@ -206,7 +206,7 @@ export function renderRecord(handoff: string, summary: string): string {
  * @param ctx - the plugin context.
  * @param config - the deployment's bounds.
  */
-export function apply(ctx: Context, config: Config = {}): void {
+export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   const root = config.root ?? dshHomePath('sessions')
   const compression: LogCompression = config.logCompression ?? 'zstd'
   const limits: LedgerLimits = { ...DEFAULT_LEDGER_LIMITS, ...config.ledger }
@@ -216,7 +216,8 @@ export function apply(ctx: Context, config: Config = {}): void {
   const maxChars = Math.max(minChars, config.handoffMaxChars ?? DEFAULT_HANDOFF_MAX_CHARS)
   const withGit = config.git ?? true
 
-  ctx.sessionProjections.register({
+  // The registration resolves after the projection is live; its handle reads the state.
+  const ledgerProjection = await ctx.sessionProjections.register({
     key: LEDGER_PROJECTION,
     stateVersion: 1,
     stateSchema: ledgerSchema,
@@ -224,8 +225,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     apply: (state, event) => foldLedger(state, event, limits),
   })
 
-  const ledgerOf = (session: Session): Ledger =>
-    ctx.sessionProjections.stateOf(session, LEDGER_PROJECTION) as Ledger
+  const ledgerOf = (session: Session): Ledger => ledgerProjection.stateOf(session)
 
   /** Sessions whose handoff is being built right now, so one compaction gets one handoff. */
   const building = new WeakSet<Session>()

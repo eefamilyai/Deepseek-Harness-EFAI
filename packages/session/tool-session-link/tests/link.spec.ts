@@ -166,8 +166,10 @@ function world(config: Link.Config = {}): World {
       getListMetadata: () => ({ lastPromptAt: NOW + 5000 }),
       readSession: (id: string) => Promise.resolve({ session: headers.get(id), inheritedEventCount: 0, events: [] }),
     },
-    sessionProjections: { snapshot: (live: { header: { id: string } }) => ({ values: { title: titles[live.header.id] } }) },
-    get: () => ({ cachedSnapshot: (header: { id: string }) => ({ values: { title: titles[header.id], sessionListMetadata: { lastPromptAt: NOW + 1000 } } }), cachedPredecessorTitle: () => undefined }),
+    sessionProjections: {
+      getProjections: (live: { header: { id: string } }) => ({ values: { title: titles[live.header.id] } }),
+      getProjectionsFromCache: (header: { id: string }) => ({ values: { title: titles[header.id], sessionListMetadata: { lastPromptAt: NOW + 1000 } } }),
+    },
     workspaceRegistry: { archivedSessionIds: archived },
     sessionController: {
       resolveAgent: (id: string) => Promise.resolve(

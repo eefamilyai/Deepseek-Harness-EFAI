@@ -33,11 +33,13 @@ function Pnpm {
 }
 $env:PATH = (Split-Path $Node) + ';' + $env:PATH
 $env:CI = '1'
+# Node's DEP0190 warning from upstream scripts goes to stderr, which Windows PowerShell treats as a failure.
+$env:NODE_OPTIONS = '--no-deprecation'
 
 function Prepare {
   if (-not (Test-Path (Join-Path $WorkDir '.git'))) {
     Say "cloning upstream $Tag"
-    git clone -q --depth 1 --branch $Tag https://github.com/deepseek-ai/deepseek-harness.git $WorkDir
+    git -c advice.detachedHead=false clone -q --depth 1 --branch $Tag https://github.com/deepseek-ai/deepseek-harness.git $WorkDir
     if ($LASTEXITCODE -ne 0) { throw 'git clone failed' }
   } else {
     $have = (git -C $WorkDir describe --tags --exact-match 2>$null)
@@ -57,6 +59,11 @@ function Prepare {
 }
 
 function Artifacts {
+  # The Computer Use animator restores .NET packages; a stale machine-wide NuGet source fails it, so the tree pins nuget.org alone.
+  $nuget = Join-Path $WorkDir 'nuget.config'
+  if (-not (Test-Path $nuget)) {
+    Set-Content $nuget -Encoding utf8 '<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /></packageSources></configuration>'
+  }
   Push-Location $WorkDir
   try { Pnpm run build:artifacts } finally { Pop-Location }
 }
@@ -70,10 +77,12 @@ function Desktop {
   # PowerShell 7 is required by upstream's packaging gate, and the packaging builds the whole workspace,
   # so it runs on an untouched clone: the installer is then exactly upstream's source at the tag.
   if (-not (Get-Command pwsh -ErrorAction SilentlyContinue)) { throw 'desktop packaging needs PowerShell 7 (pwsh) on PATH' }
+  # The Windows app-cast helper includes C++/WinRT headers that use <experimental/coroutine>; MSVC 14.51 and newer reject it unless silenced.
+  $env:CL = (($env:CL + ' /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS').Trim())
   $stock = Join-Path $Repo '.stock'
   if (-not (Test-Path (Join-Path $stock '.git'))) {
     Say "cloning a clean upstream $Tag"
-    git clone -q --depth 1 --branch $Tag https://github.com/deepseek-ai/deepseek-harness.git $stock
+    git -c advice.detachedHead=false clone -q --depth 1 --branch $Tag https://github.com/deepseek-ai/deepseek-harness.git $stock
     if ($LASTEXITCODE -ne 0) { throw 'git clone failed' }
   }
   Push-Location $stock

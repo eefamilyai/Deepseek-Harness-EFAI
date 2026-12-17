@@ -279,7 +279,6 @@ export function apply(ctx: Context, config: Config): void {
 
   ctx.tools.register(defineTool({
     name: 'session_find',
-    environment: 'independent',
     description: [
       'Find other sessions you can talk to: ordinary conversations, newest activity first, with id, title, state and working directory.',
       'State is running (mid-turn), idle (loaded, waiting), or dormant (stored on disk; messaging it wakes it).',
@@ -313,7 +312,6 @@ export function apply(ctx: Context, config: Config): void {
 
   ctx.tools.register(defineTool({
     name: 'session_status',
-    environment: 'independent',
     description: [
       'Show where another session stands: its state, turn count, last request it received and the tail of its last reply.',
       'Cheap way to check whether a session you messaged has finished. For the full conversation use transcript_outline or transcript_read with its session_id.',
@@ -345,7 +343,6 @@ export function apply(ctx: Context, config: Config): void {
 
   ctx.tools.register(defineTool({
     name: 'session_message',
-    environment: 'independent',
     description: [
       'Send a message to another session, which reads it as a new request from you and acts on it. Use it to hand work to a session, ask it something, or answer a message it sent you.',
       'to accepts a session id, an id prefix, or a title fragment (see session_find). Messages are not private from the user: they appear in the target session.',
