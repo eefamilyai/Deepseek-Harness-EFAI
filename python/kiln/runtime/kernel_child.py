@@ -3486,17 +3486,31 @@ _REAL_STDOUT = sys.stdout
 _REAL_STDERR = sys.stderr
 _capture = _threading.local()
 # ── deep-bridge seam transport (Kiln → harness) ──────────────────────────
-# The harness passes a dedicated seam-response pipe on fd 3. Only the
-# foreground cell thread may attempt a seam round-trip; a backgrounded cell
-# falls back to its local implementation (a response can never race the
-# main stdin loop, and two threads never contend for fd 3).
+# The harness passes a dedicated seam-response pipe on fd 3. One reader thread
+# owns fd 3 and hands each response to the request that names its id, so any
+# number of threads can have a request in flight and none of them holds a lock
+# while it waits. Requests are served while a foreground cell runs: its own
+# thread and the worker threads it starts (a ThreadPoolExecutor) may ask. A
+# backgrounded cell's runner thread falls back to its local implementation,
+# because the harness serves seam requests only for the cell it is awaiting.
 _SEAM_FD = None
 try:
-    _SEAM_FD = os.fdopen(3, 'rb')
+    # Without a harness pipe, fd 3 is the first free descriptor, which the
+    # fd-1 quarantine already took for the protocol stream. Reading that as the
+    # seam pipe would block on the kernel's own output channel forever.
+    if _PROTO_STREAM is None or _PROTO_STREAM.fileno() != 3:
+        _SEAM_FD = os.fdopen(3, 'rb')
 except Exception:
     _SEAM_FD = None
 _seam_fg_thread = None
-_seam_lock = _threading.Lock()
+#: request id -> [threading.Event, response or None]; guarded by _seam_waiters_lock.
+_seam_waiters = {}
+_seam_waiters_lock = _threading.Lock()
+#: [reader started, pipe closed]
+_seam_reader_state = [False, False]
+#: Serializes whole frames on the protocol stream: the dispatch loop and any
+#: number of cell threads write to it, and an interleaved line is a lost frame.
+_frame_lock = _threading.Lock()
 # ── images a cell hands back to the model ───────────────────────────────
 #
 # The kernel tool's result is otherwise pure text. These helpers attach REAL
@@ -3996,33 +4010,99 @@ def _handle_ctrl(req):
     return {"error": "unknown kernel control command: %r" % cmd}
 
 
-def _seam_request(op, args, timeout=30.0):
-    """Ask the harness for one seam operation; return its response dict, or
-    None when the transport is absent, the caller is a backgrounded cell, or
-    the round-trip timed out — every None means the caller must use its own
-    local implementation instead."""
-    if _threading.current_thread() is not _seam_fg_thread:
-        return None
-    if _SEAM_FD is None:
-        return None
-    with _seam_lock:
-        req_id = uuid.uuid4().hex
+def _seam_read_loop():
+    """Own fd 3: hand every response to the waiter its id names.
+
+    A response nobody waits for (its request already timed out) is dropped.
+    At end of file every waiter is released, so no request outlives the pipe.
+    """
+    while True:
         try:
-            send_frame({"seam": {"id": req_id, "op": op, "args": args}})
+            line = _SEAM_FD.readline()
         except Exception:
+            line = b""
+        if not line:
+            with _seam_waiters_lock:
+                _seam_reader_state[1] = True
+                pending = list(_seam_waiters.values())
+                _seam_waiters.clear()
+            for slot in pending:
+                slot[0].set()
+            return
+        try:
+            obj = json.loads(base64.b64decode(line.strip()).decode('utf-8'))
+        except Exception:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        with _seam_waiters_lock:
+            slot = _seam_waiters.pop(obj.get('id'), None)
+        if slot is not None:
+            slot[1] = obj
+            slot[0].set()
+
+
+def _seam_caller_allowed():
+    """Whether the current thread may make a seam round trip now.
+
+    Only while a foreground cell runs, because the harness serves seam requests
+    for the cell it is awaiting and for no other. Inside that window the cell's
+    own thread and any worker thread may ask; a backgrounded cell's runner
+    thread may not.
+    """
+    foreground = _seam_fg_thread
+    if foreground is None:
+        return False
+    current = _threading.current_thread()
+    if current is foreground:
+        return True
+    return not isinstance(current, _CellRunner)
+
+
+def _seam_request(op, args, timeout=30.0):
+    """Ask the harness for one seam operation and return its response dict.
+
+    Returns None when no harness pipe exists, the pipe has closed, or the caller
+    may not make seam round trips (see `_seam_caller_allowed`); None means the
+    caller uses its own local implementation instead. When the harness does not
+    answer within `timeout` seconds the result is a failed response
+    (`ok: False`) naming the timeout, so the caller reports it rather than
+    waiting forever or silently running a local substitute.
+    """
+    if _SEAM_FD is None or not _seam_caller_allowed():
+        return None
+    req_id = uuid.uuid4().hex
+    slot = [_threading.Event(), None]
+    with _seam_waiters_lock:
+        if _seam_reader_state[1]:
             return None
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            try:
-                line = _SEAM_FD.readline()
-                if not line:
-                    return None
-                obj = json.loads(base64.b64decode(line.strip()).decode('utf-8'))
-            except Exception:
-                continue
-            if obj.get('id') == req_id:
-                return obj
-    return None
+        if not _seam_reader_state[0]:
+            _seam_reader_state[0] = True
+            _threading.Thread(target=_seam_read_loop, daemon=True, name='kiln-seam-reader').start()
+        _seam_waiters[req_id] = slot
+    try:
+        send_frame({"seam": {"id": req_id, "op": op, "args": args}})
+    except Exception:
+        with _seam_waiters_lock:
+            _seam_waiters.pop(req_id, None)
+        return None
+    try:
+        limit = float(timeout) if timeout is not None else 30.0
+    except (TypeError, ValueError):
+        limit = 30.0
+    deadline = time.monotonic() + max(0.0, limit)
+    # Short slices, so a stop request (an async exception) reaches this thread promptly.
+    while not slot[0].wait(min(0.5, max(0.0, deadline - time.monotonic()))):
+        if time.monotonic() >= deadline:
+            break
+    with _seam_waiters_lock:
+        _seam_waiters.pop(req_id, None)
+    if slot[1] is not None:
+        return slot[1]
+    if _seam_reader_state[1]:
+        return None
+    return {"id": req_id, "ok": False,
+            "error": "the harness did not answer %s within %gs" % (op, limit)}
 
 
 def send_frame(obj):
@@ -4030,8 +4110,10 @@ def send_frame(obj):
     # never fd 1: a frame is the protocol, not cell output, and fd 1 is shared
     # with every subprocess and C extension the cell can reach.
     stream = _PROTO_STREAM if _PROTO_STREAM is not None else _REAL_STDOUT
-    stream.write(base64.b64encode(json.dumps(obj, ensure_ascii=False).encode('utf-8')).decode('ascii') + '\n')
-    stream.flush()
+    line = base64.b64encode(json.dumps(obj, ensure_ascii=False).encode('utf-8')).decode('ascii') + '\n'
+    with _frame_lock:
+        stream.write(line)
+        stream.flush()
 
 
 def _get_state_dir():

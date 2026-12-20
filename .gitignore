@@ -5,4 +5,5 @@ node_modules/
 lib/
 *.log
 python/kiln/runtime/.venv/
+python/kiln/runtime/subkernels.json
 __pycache__/

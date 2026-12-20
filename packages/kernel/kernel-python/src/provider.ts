@@ -25,6 +25,10 @@ import type { KernelChildOptions } from './child.ts'
 const LOST_NOTICE = ' Variables in the namespace are gone; anything you saved with'
   + ' remember() survived — recall() lists what is still there.'
 
+/** The result of a cell whose caller gave up before the kernel started it. */
+const NOT_STARTED_NOTICE = 'STOPPED: The call was cancelled before the kernel started this cell.'
+  + ' Nothing ran, and the namespace is unchanged.'
+
 /**
  * Budget for a cell whose request carries none.
  *
@@ -258,6 +262,15 @@ export class KilnKernelProvider implements KernelProvider {
     this.sweepIdle()
     const slot = this.slotFor(key)
     return this.serialize(slot, async () => {
+      // Read through a call: the signal can abort during any await below, and a
+      // direct read would stay narrowed to the value checked here.
+      const aborted = (): boolean => signal?.aborted === true
+      // A caller that gave up while this cell waited in the queue (its tool call
+      // timed out or was cancelled) gets nothing from running it, and running it
+      // would hold this conversation's queue for a result nobody reads.
+      if (aborted()) {
+        return { output: NOT_STARTED_NOTICE, outcome: 'cancelled' as const, restarted: false }
+      }
       const attempt = async (): Promise<{ child: KernelChild; outcome: CellOutcome }> => {
         const child = this.ensureChild(slot)
         const id = child.send(request.code, request.timeoutMs, request.cwd, request.backgroundTimeoutMs, key === '' ? undefined : key)
@@ -268,7 +281,7 @@ export class KilnKernelProvider implements KernelProvider {
       // the interpreter could not start, so nothing was executed and re-sending
       // cannot repeat a side effect. Retrying once turns a failed launch into a
       // working call instead of reporting a lost namespace the cell never used.
-      if (outcome.kind === 'crashed' && !child.everReady && signal?.aborted !== true) {
+      if (outcome.kind === 'crashed' && !child.everReady && !aborted()) {
         await this.replace(slot, child)
         ;({ child, outcome } = await attempt())
       }
@@ -337,6 +350,8 @@ export class KilnKernelProvider implements KernelProvider {
     const budget = new AbortController()
     const onAbort = (): void => { budget.abort(new KernelAbortError('cancelled')) }
     signal?.addEventListener('abort', onAbort, { once: true })
+    // A listener added to an already-aborted signal never fires.
+    if (signal?.aborted === true) onAbort()
     // Not the primary budget: the kernel backgrounds at the primary and answers
     // right away, so killing here at the primary would race that notice and
     // destroy a namespace the cell is still legitimately using. Only a kernel

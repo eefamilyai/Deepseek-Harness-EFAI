@@ -131,6 +131,10 @@ export class KernelRuntime extends Service {
       // The calling agent's scoped context reaches capability-aware backends
       // (fs/shell/web/…) through the same request the tool layer already fills.
       ...request.agentCtx !== undefined ? { agentCtx: request.agentCtx } : {},
+      // The Agent is the backend's conversation key: a backend that keeps one
+      // namespace per conversation cannot tell callers apart without it, and
+      // would run every chat's cells in one shared process and queue.
+      ...request.agent !== undefined ? { agent: request.agent } : {},
     }, signal)
   }
 

@@ -321,9 +321,7 @@ interface SkillsSeamShape {
 }
 
 function skillsOf(ctx: Context | undefined): SkillsSeamShape | undefined {
-  if (ctx === undefined) return undefined
-  const c = (ctx as Context & { skills?: unknown }).skills
-  return c === undefined || c === null ? undefined : c as SkillsSeamShape
+  return serviceOf(ctx, 'skills') as SkillsSeamShape | undefined
 }
 
 /** Subprocess shapes the kernel consumes, mirrored from `packages/subprocess/subprocess/src/types.ts`. */
@@ -356,9 +354,7 @@ interface SubprocessSeamShape {
 }
 
 function subprocessOf(ctx: Context | undefined): SubprocessSeamShape | undefined {
-  if (ctx === undefined) return undefined
-  const c = (ctx as Context & { subprocess?: unknown }).subprocess
-  return c === undefined || c === null ? undefined : c as SubprocessSeamShape
+  return serviceOf(ctx, 'subprocess') as SubprocessSeamShape | undefined
 }
 
 /**

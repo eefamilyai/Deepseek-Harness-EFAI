@@ -194,7 +194,7 @@ const kiln = join(HERE, 'python', 'kiln')
 if (existsSync(kiln)) {
   cpSync(kiln, join(OUT, 'python', 'kiln'), {
     recursive: true,
-    filter: source => !/[\\/](\.venv|__pycache__|\.pytest_cache|node_modules)([\\/]|$)/.test(relative(kiln, source)),
+    filter: source => !/[\\/](\.venv|__pycache__|\.pytest_cache|node_modules|subkernels\.json)([\\/]|$)/.test(relative(kiln, source)),
   })
 }
 console.log(`stage: ${relative(HERE, OUT)} ready (${runtime.length} plugins, version ${VERSION})`)

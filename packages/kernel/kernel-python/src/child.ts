@@ -278,9 +278,24 @@ export class KernelChild {
     waiter(frame)
   }
 
-  /** Dispatch a decoded seam frame to the provider's handler. */
+  /**
+   * Dispatch a decoded seam frame to the provider's handler.
+   *
+   * With no handler installed (no cell is being awaited) the request is
+   * refused at once. Dropping it would leave the Python caller waiting for a
+   * response that never comes.
+   */
   private onSeamFrame(request: SeamRequest): void {
-    this.seamHandler?.(request)
+    if (this.seamHandler === undefined) {
+      this.sendSeamResponse({
+        id: request.id,
+        ok: false,
+        unavailable: true,
+        error: 'the harness serves seam requests only while it is awaiting a foreground cell',
+      })
+      return
+    }
+    this.seamHandler(request)
   }
 
   /**

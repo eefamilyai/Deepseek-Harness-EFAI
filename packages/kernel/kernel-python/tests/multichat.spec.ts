@@ -16,6 +16,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import { KernelRuntime } from '@deepseek-ai/dsh-kernel'
 import { resolvePython } from '../src/index.ts'
 import { KilnKernelProvider } from '../src/provider.ts'
 import type { KilnKernelProviderOptions } from '../src/provider.ts'
@@ -138,4 +140,44 @@ describeWithPython('one kernel per conversation', () => {
       await kernels.dispose()
     }
   })
+
+  it('keeps conversations apart when cells arrive through ctx.kernel', async () => {
+    // The tool calls the kernel service, not the provider. The service once
+    // dropped the Agent on the way through, so every chat and subagent shared
+    // one kernel and one queue: one chat's long cell stalled all the others.
+    const kernels = provider()
+    const runtime = new KernelRuntime(new Context())
+    runtime.registerProvider(kernels)
+    try {
+      expect((await runtime.execute(cell('chat-a', 'SET:secret=hunter2'))).output).toBe('set')
+      expect((await runtime.execute(cell('chat-b', 'GET:secret'))).output).toBe('MISSING')
+      const slow = runtime.execute(cell('chat-a', 'SLEEP:1500'))
+      await new Promise(resolve => setTimeout(resolve, 150))
+      const startedAt = Date.now()
+      expect((await runtime.execute(cell('chat-b', 'GET:other'))).output).toBe('MISSING')
+      expect(Date.now() - startedAt).toBeLessThan(1000)
+      expect((await slow).output).toBe('slept')
+    } finally {
+      await kernels.dispose()
+    }
+  }, 30_000)
+
+  it('does not run a queued cell whose caller gave up while it waited', async () => {
+    const kernels = provider()
+    try {
+      const slow = kernels.execute(cell('chat-a', 'SLEEP:800'))
+      await new Promise(resolve => setTimeout(resolve, 100))
+      const gaveUp = new AbortController()
+      const queued = kernels.execute(cell('chat-a', 'SET:late=1'), gaveUp.signal)
+      gaveUp.abort()
+      expect((await slow).output).toBe('slept')
+      const result = await queued
+      expect(result).toMatchObject({ outcome: 'cancelled', restarted: false })
+      expect(result.output).toContain('Nothing ran')
+      // The kernel kept its namespace and never ran the abandoned cell.
+      expect((await kernels.execute(cell('chat-a', 'GET:late'))).output).toBe('MISSING')
+    } finally {
+      await kernels.dispose()
+    }
+  }, 30_000)
 })
